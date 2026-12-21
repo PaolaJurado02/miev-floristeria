@@ -1,0 +1,60 @@
+{
+  "settings": {
+    "brandName": "Miev Floristería",
+    "whatsapp": "",
+    "instagram": "",
+    "city": "",
+    "currency": "MXN",
+    "availabilityNote": "Pedidos bajo cotización y disponibilidad de temporada"
+  },
+  "products": [
+    {
+      "id": "rosas-gerberas",
+      "name": "Ramo de rosas y gerberas",
+      "description": "Rosas naranjas, gerberas y margaritas amarillas en papel color vino.",
+      "category": "Ramos",
+      "price": null,
+      "available": true,
+      "image": "assets/rosas-gerberas.jpg",
+      "alt": "Ramo de rosas naranjas, gerberas y margaritas amarillas envuelto en papel color vino con tarjeta Miev",
+      "wrap": "Papel coreano color vino con sello y tarjeta Miev",
+      "flowers": "Rosas naranjas, gerberas, margaritas amarillas y follaje fino"
+    },
+    {
+      "id": "tulipanes-rosas",
+      "name": "Ramo de tulipanes rosas",
+      "description": "Tulipanes rosas en papel rosa metálico con encaje blanco.",
+      "category": "Ramos",
+      "price": null,
+      "available": true,
+      "image": "assets/tulipanes-rosas.jpg",
+      "alt": "Ramo de tulipanes rosas frescos en papel rosa metálico y encaje blanco calado de Miev Floristería",
+      "wrap": "Papel rosa metálico, encaje blanco calado y listón satinado",
+      "flowers": "Tulipanes rosas frescos de temporada"
+    },
+    {
+      "id": "gerberas-naranjas",
+      "name": "Ramo de gerberas naranjas",
+      "description": "Gerberas naranjas con crisantemos blancos y craspedias amarillas.",
+      "category": "Ramos",
+      "price": null,
+      "available": true,
+      "image": "assets/gerberas-naranjas.jpg",
+      "alt": "Ramo de gerberas naranjas vibrantes con crisantemos blancos, craspedias amarillas y listón naranja",
+      "wrap": "Papel translúcido crema con filo dorado y listón naranja",
+      "flowers": "Gerberas naranjas, crisantemos blancos, craspedias amarillas y follaje verde"
+    },
+    {
+      "id": "caja-gerberas-azules",
+      "name": "Caja de gerberas azules",
+      "description": "Gerberas azules, rosas blancas y tulipanes en caja blanca con listón.",
+      "category": "Arreglos",
+      "price": null,
+      "available": true,
+      "image": "assets/caja-gerberas-azules.jpg",
+      "alt": "Arreglo de gerberas azules, rosas blancas y tulipanes blancos en caja cilíndrica blanca con listón azul",
+      "wrap": "Caja cilíndrica blanca con sello negro Miev y listón organza azul",
+      "flowers": "Gerberas azules, rosas blancas, tulipanes blancos y acentos azules"
+    }
+  ]
+}

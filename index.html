@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Miev Floristería — Ramos y arreglos florales artesanales</title>
+  <meta name="description" content="Miev Floristería: ramos de rosas, gerberas y tulipanes frescos, y arreglos en caja preparados con papel de autor y dedicatoria personalizada." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 80' fill='none'%3E%3Crect width='64' height='80' rx='16' fill='%231b1917'/%3E%3Cpath d='M32 64C32 52 31 43 33 35C35 27 25 24 24 17C23 11 29 8 35 10C41 12 42 19 37 24C32 28 23 27 21 20C20 15 25 10 31 14C37 17 38 26 34 32C30 37 32 46 32 64Z' stroke='%23faf7f2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Navegación principal -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a href="#inicio" class="brand-lockup" id="nav-brand" aria-label="Miev Floristería - Inicio">
+        <svg class="brand-rose" viewBox="0 0 64 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M32 68C32 54 31 44 33 35C35 26 24 23 23 15C22 9 29 5 35 7C42 9 43 17 37 22C31 27 21 26 19 18C18 12 24 7 31 11C37 15 39 24 34 31C30 37 32 47 32 68Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M32 58C26 57 18 52 17 44C23 44 29 48 32 55" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M32 52C38 50 45 45 46 38C40 39 35 43 32 50" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">Miev</span>
+          <span class="brand-sub">Floristería</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Navegación principal">
+        <a href="#catalogo" id="nav-catalogo">Catálogo</a>
+        <a href="#esencia" id="nav-esencia">Esencia</a>
+        <a href="#personalizar" id="nav-personalizar">Personalizar</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="bag-btn" id="open-bag-btn" aria-label="Abrir lista de pedido" aria-controls="bag-drawer" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="bag-label">Pedido</span>
+          <span class="bag-count" id="bag-count">0</span>
+        </button>
+
+        <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Abrir menú" aria-controls="mobile-nav" aria-expanded="false">
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <a href="#catalogo" class="mobile-nav-link">Catálogo</a>
+      <a href="#esencia" class="mobile-nav-link">Esencia</a>
+      <a href="#personalizar" class="mobile-nav-link">Personalizar</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero editorial -->
+    <section class="hero" id="inicio">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Floristería artesanal</p>
+          <h1>Flores frescas<br />que hablan <em>por ti</em></h1>
+          <p class="hero-lead">
+            Ramos y arreglos preparados a mano con flores seleccionadas, envolturas de autor y una tarjeta con dedicatoria pensada para cada momento especial.
+          </p>
+          <div class="hero-cta">
+            <a href="#catalogo" class="btn btn-primary" id="hero-cta-catalogo">Explorar catálogo</a>
+            <a href="#personalizar" class="btn btn-ghost" id="hero-cta-custom">Encargo a medida</a>
+          </div>
+          <dl class="hero-meta">
+            <div>
+              <dt>Colección</dt>
+              <dd>Ramos &amp; Arreglos</dd>
+            </div>
+            <div>
+              <dt>Presentación</dt>
+              <dd>Papel fino &amp; tarjeta</dd>
+            </div>
+            <div>
+              <dt>Pedidos</dt>
+              <dd>Por encargo</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="hero-visual" aria-label="Galería destacada de Miev Floristería">
+          <figure class="hero-photo-main">
+            <img src="assets/gerberas-naranjas.jpg" alt="Ramo de gerberas naranjas con crisantemos blancos y craspedias amarillas de Miev Floristería" />
+            <figcaption>
+              <span>Ramo de gerberas naranjas</span>
+              <span class="caption-tag">Ramos</span>
+            </figcaption>
+          </figure>
+          <figure class="hero-photo-inset">
+            <img src="assets/tulipanes-rosas.jpg" alt="Ramo de tulipanes rosas en papel rosa metálico con encaje blanco" />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Catálogo -->
+    <section class="catalog-section" id="catalogo">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Menú floral</p>
+            <h2>Nuestra colección</h2>
+          </div>
+          <div class="filter-bar" id="filter-bar" role="tablist" aria-label="Filtrar arreglos por categoría">
+            <button type="button" class="filter-pill is-active" role="tab" aria-selected="true" data-filter="Todos" id="filter-todos">Todos <span class="pill-count" id="count-todos">4</span></button>
+            <button type="button" class="filter-pill" role="tab" aria-selected="false" data-filter="Ramos" id="filter-ramos">Ramos <span class="pill-count" id="count-ramos">3</span></button>
+            <button type="button" class="filter-pill" role="tab" aria-selected="false" data-filter="Arreglos" id="filter-arreglos">Arreglos <span class="pill-count" id="count-arreglos">1</span></button>
+          </div>
+        </div>
+
+        <div class="product-grid" id="product-grid" aria-live="polite">
+          <!-- Renderizado dinámicamente desde app.js -->
+        </div>
+
+        <p class="catalog-footnote">
+          ¿Te gustó un estilo y quieres ajustar el color o tamaño? Los precios se confirman según disponibilidad de flor de temporada.
+        </p>
+      </div>
+    </section>
+
+    <!-- Esencia / Diferenciadores -->
+    <section class="essence-section" id="esencia">
+      <div class="container">
+        <div class="essence-grid">
+          <div class="essence-media">
+            <img src="assets/caja-gerberas-azules.jpg" alt="Caja blanca redonda de gerberas azules, rosas blancas y tulipanes con sello Miev Floristería" />
+          </div>
+          <div class="essence-copy">
+            <p class="eyebrow">El detalle Miev</p>
+            <h2>Cada arreglo lleva nuestra firma</h2>
+            <p class="essence-text">
+              Cuidamos la paleta de color, la textura del papel y el último nudo del listón para que tu regalo emocione incluso antes de leer la tarjeta.
+            </p>
+            <ul class="signature-list">
+              <li>
+                <span class="sig-index">01</span>
+                <div>
+                  <h3>Envolturas seleccionadas</h3>
+                  <p>Papel coreano en tonos vino, rosa metálico, crema con filo dorado o encaje blanco, armonizados con cada flor.</p>
+                </div>
+              </li>
+              <li>
+                <span class="sig-index">02</span>
+                <div>
+                  <h3>Tarjeta y sello Miev</h3>
+                  <p>Cada ramo y caja incluye nuestro sello distintivo y una tarjeta con dedicatoria personalizada.</p>
+                </div>
+              </li>
+              <li>
+                <span class="sig-index">03</span>
+                <div>
+                  <h3>Flores frescas del día</h3>
+                  <p>Trabajamos sobre pedido con rosas, gerberas, tulipanes, crisantemos y craspedias en su punto óptimo.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Personalizar / Encargo especial -->
+    <section class="custom-section" id="personalizar">
+      <div class="container custom-grid">
+        <div class="custom-intro">
+          <p class="eyebrow">Encargo especial</p>
+          <h2>Arma tu pedido o pide un diseño a medida</h2>
+          <p>
+            Cuéntanos la ocasión, los colores que prefieres y tu dedicatoria. Te generamos el resumen listo para enviarnos por WhatsApp o mensaje directo.
+          </p>
+          <div class="custom-preview-card">
+            <img src="assets/rosas-gerberas.jpg" alt="Ramo de rosas naranjas y gerberas en papel color vino con tarjeta Miev" />
+            <div>
+              <strong>¿No sabes cuál elegir?</strong>
+              <p>Nuestro ramo de rosas naranjas y gerberas en papel color vino es un clásico cálido e inolvidable.</p>
+            </div>
+          </div>
+        </div>
+
+        <form class="custom-form" id="custom-form">
+          <div class="field-row">
+            <div class="field">
+              <label for="cust-name">Tu nombre</label>
+              <input type="text" id="cust-name" name="name" placeholder="Ej. Camila" required />
+            </div>
+            <div class="field">
+              <label for="cust-occasion">Ocasión</label>
+              <select id="cust-occasion" name="occasion">
+                <option value="Cumpleaños">Cumpleaños</option>
+                <option value="Aniversario">Aniversario</option>
+                <option value="Amor / Sorpresa">Amor / Sorpresa</option>
+                <option value="Agradecimiento">Agradecimiento</option>
+                <option value="Graduación">Graduación</option>
+                <option value="Solo porque sí">Solo porque sí</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="cust-style">Tipo de diseño</label>
+              <select id="cust-style" name="style">
+                <option value="Ramo envuelto">Ramo envuelto</option>
+                <option value="Arreglo en caja">Arreglo en caja</option>
+                <option value="Me gustaría asesoría">Me gustaría asesoría</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cust-date">Fecha deseada</label>
+              <input type="date" id="cust-date" name="date" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cust-colors">Paleta de colores o flores favoritas</label>
+            <input type="text" id="cust-colors" name="colors" placeholder="Ej. tonos vino y naranja, tulipanes rosas, azul y blanco..." />
+          </div>
+
+          <div class="field">
+            <label for="cust-message">Mensaje para la tarjeta (opcional)</label>
+            <textarea id="cust-message" name="message" rows="3" placeholder="Escribe la dedicatoria que acompañará tu arreglo..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" id="cust-submit-btn">Generar resumen de encargo</button>
+
+          <div class="custom-result" id="custom-result" hidden>
+            <div class="result-head">
+              <strong>Resumen listo para enviar</strong>
+              <button type="button" class="text-btn" id="copy-custom-btn">Copiar texto</button>
+            </div>
+            <pre id="custom-summary-text"></pre>
+            <a href="#" class="btn btn-wine btn-full" id="custom-whatsapp-link" target="_blank" rel="noopener noreferrer" hidden>Enviar por WhatsApp</a>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <svg class="brand-rose brand-rose-lg" viewBox="0 0 64 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M32 68C32 54 31 44 33 35C35 26 24 23 23 15C22 9 29 5 35 7C42 9 43 17 37 22C31 27 21 26 19 18C18 12 24 7 31 11C37 15 39 24 34 31C30 37 32 47 32 68Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M32 58C26 57 18 52 17 44C23 44 29 48 32 55" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M32 52C38 50 45 45 46 38C40 39 35 43 32 50" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name footer-name">Miev</span>
+        <span class="brand-sub footer-sub">Floristería</span>
+        <p class="footer-tagline">Ramos y arreglos preparados con detalle y flores frescas.</p>
+      </div>
+
+      <nav class="footer-links" aria-label="Enlaces del pie de página">
+        <a href="#inicio">Inicio</a>
+        <a href="#catalogo">Catálogo</a>
+        <a href="#esencia">Esencia</a>
+        <a href="#personalizar">Personalizar</a>
+        <a href="admin.html" id="footer-admin-link">Administrar</a>
+      </nav>
+
+      <div class="footer-social" id="footer-social" hidden>
+        <a href="#" id="footer-whatsapp-link" target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a>
+        <a href="#" id="footer-instagram-link" target="_blank" rel="noopener noreferrer" hidden>Instagram</a>
+        <span id="footer-city" hidden></span>
+      </div>
+
+      <div class="footer-bottom">
+        <span>© 2026 Miev Floristería</span>
+        <span id="footer-contact-note">Pedidos bajo cotización y disponibilidad de temporada</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal de detalle del producto -->
+  <div class="modal-backdrop" id="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-dialog">
+      <button type="button" class="icon-close" id="modal-close-btn" aria-label="Cerrar detalle">&times;</button>
+      <div class="modal-grid">
+        <div class="modal-media">
+          <img id="modal-img" src="" alt="" />
+        </div>
+        <div class="modal-body">
+          <span class="eyebrow" id="modal-category"></span>
+          <h2 id="modal-title"></h2>
+          <p class="modal-price" id="modal-price"></p>
+          <p class="modal-desc" id="modal-desc"></p>
+
+          <div class="modal-specs">
+            <div>
+              <span class="spec-label">Envoltura</span>
+              <span class="spec-value" id="modal-wrap"></span>
+            </div>
+            <div>
+              <span class="spec-label">Flores principales</span>
+              <span class="spec-value" id="modal-flowers"></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="modal-note">Dedicatoria para la tarjeta (opcional)</label>
+            <textarea id="modal-note" rows="2" placeholder="Ej. ¡Feliz cumpleaños! Con mucho cariño..."></textarea>
+          </div>
+
+          <div class="modal-actions">
+            <div class="qty-control" aria-label="Cantidad">
+              <button type="button" id="modal-qty-minus" aria-label="Disminuir cantidad">−</button>
+              <span id="modal-qty-val">1</span>
+              <button type="button" id="modal-qty-plus" aria-label="Aumentar cantidad">+</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-grow" id="modal-add-btn">Agregar al pedido</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer de Pedido / Carrito -->
+  <div class="drawer-backdrop" id="bag-backdrop" hidden></div>
+  <aside class="bag-drawer" id="bag-drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title" hidden>
+    <div class="bag-header">
+      <div>
+        <h2 id="bag-title">Tu pedido</h2>
+        <p class="bag-subtitle" id="bag-subtitle">0 artículos seleccionados</p>
+      </div>
+      <button type="button" class="icon-close" id="bag-close-btn" aria-label="Cerrar pedido">&times;</button>
+    </div>
+
+    <div class="bag-content" id="bag-items">
+      <!-- Renderizado dinámicamente -->
+    </div>
+
+    <div class="bag-footer" id="bag-footer">
+      <div class="field">
+        <label for="bag-customer">Nombre de quien pide</label>
+        <input type="text" id="bag-customer" placeholder="Tu nombre" />
+      </div>
+      <div class="field">
+        <label for="bag-date">Fecha de entrega deseada</label>
+        <input type="date" id="bag-date" />
+      </div>
+      <div class="bag-total-row">
+        <span>Total estimado</span>
+        <strong id="bag-total-label">A cotizar</strong>
+      </div>
+      <button type="button" class="btn btn-primary btn-full" id="bag-copy-btn">Copiar pedido para enviar</button>
+      <a href="#" class="btn btn-wine btn-full" id="bag-whatsapp-link" target="_blank" rel="noopener noreferrer" hidden>Enviar pedido por WhatsApp</a>
+    </div>
+  </aside>
+
+  <!-- Notificación toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
