@@ -49,6 +49,10 @@ img {
   max-width: 100%;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 button,
 input,
 select,
@@ -450,7 +454,7 @@ h2 {
 }
 
 .quick-price input {
-  width: 86px;
+  width: 108px;
   border: none;
   background: transparent;
   font-weight: 600;
