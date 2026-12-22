@@ -1,22 +1,11 @@
 /**
- * Miev Floristería — Lógica del Panel Administrativo
+ * Miev Floristería — Lógica del Panel Administrativo (solo Google Sheets + Drive)
  *
- * Soporta dos modos de publicación real:
- * 1. Google Sheets + Google Drive (vía google-apps-script/Code.gs) — cero GitHub, solo URL y tu clave privada.
- *    Cada cambio se guarda al instante en "Menú Miev Floristería" y las fotos nuevas se suben a "Fotos Miev".
- * 2. GitHub Pages directo (alternativa) — token fine-grained guardado únicamente en tu navegador.
+ * Cada cambio se guarda al instante en "Menú Miev Floristería" y las fotos
+ * nuevas se suben automáticamente a la carpeta "Fotos Miev" en Google Drive.
  */
 
-const DRAFT_KEY = "miev_admin_draft_v1";
-const GH_CFG_KEY = "miev_admin_gh_cfg_v1";
 const SHEET_CFG_KEY = "miev_admin_sheet_cfg_v1";
-
-const DEFAULT_GH = {
-  owner: "PaolaJurado02",
-  repo: "miev-floristeria",
-  branch: "main",
-  token: ""
-};
 
 const LEGACY_FOTO_MAP = {
   "rosas-gerberas.jpg": "assets/rosas-gerberas.jpg",
@@ -41,17 +30,14 @@ let catalog = {
   products: []
 };
 
-let isDirty = false;
 let editingId = null;
 let pendingPhotoDataUrl = null;
-let pendingPhotoName = "";
 let sheetConnected = false;
 
 const dom = {
   syncBadge: document.getElementById("sync-status-badge"),
-  dirtyBar: document.getElementById("dirty-bar"),
-  dirtyMessage: document.getElementById("dirty-message"),
-  btnDirtyPublish: document.getElementById("btn-dirty-publish"),
+  catalogConnectHint: document.getElementById("catalog-connect-hint"),
+  btnGoConnect: document.getElementById("btn-go-connect"),
   tabs: Array.from(document.querySelectorAll(".adm-tab")),
   panels: {
     catalog: document.getElementById("panel-catalog"),
@@ -82,19 +68,6 @@ const dom = {
   btnSyncSheet: document.getElementById("btn-sync-sheet"),
   btnDisconnectSheet: document.getElementById("btn-disconnect-sheet"),
   sheetLog: document.getElementById("sheet-log"),
-  // GitHub
-  connPill: document.getElementById("conn-pill"),
-  ghOwner: document.getElementById("gh-owner"),
-  ghRepo: document.getElementById("gh-repo"),
-  ghBranch: document.getElementById("gh-branch"),
-  ghToken: document.getElementById("gh-token"),
-  btnTestGh: document.getElementById("btn-test-gh"),
-  btnPublishGh: document.getElementById("btn-publish-gh"),
-  btnClearGh: document.getElementById("btn-clear-gh"),
-  publishLog: document.getElementById("publish-log"),
-  btnExportJson: document.getElementById("btn-export-json"),
-  inputImportJson: document.getElementById("input-import-json"),
-  btnResetDraft: document.getElementById("btn-reset-draft"),
   // Modal
   editModal: document.getElementById("edit-modal"),
   editModalTitle: document.getElementById("edit-modal-title"),
@@ -125,16 +98,6 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function slugify(str) {
-  return String(str || "ramo")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 42) || "ramo";
-}
-
 function normalizeImage(p) {
   const img = String((p && p.image) || "").trim();
   const foto = String((p && p.foto) || "").trim();
@@ -159,28 +122,6 @@ function showToast(msg) {
   showToast._t = setTimeout(() => dom.toast.classList.remove("is-visible"), 2800);
 }
 
-function setDirty(dirty, msg = "Tienes cambios sin publicar en tu borrador.") {
-  isDirty = dirty;
-  if (sheetConnected && !dirty) {
-    dom.syncBadge.textContent = "Conectado a Google Sheets";
-    dom.syncBadge.classList.remove("is-dirty");
-  } else {
-    dom.syncBadge.textContent = dirty ? "Cambios sin publicar" : "Al día";
-    dom.syncBadge.classList.toggle("is-dirty", dirty);
-  }
-  dom.dirtyMessage.textContent = msg;
-  dom.dirtyBar.hidden = !dirty;
-}
-
-function saveDraft() {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(catalog));
-    setDirty(true);
-  } catch {
-    showToast("El borrador es demasiado grande. Publica cambios o reduce fotos.");
-  }
-}
-
 function formatPriceLabel(price) {
   if (typeof price !== "number" || Number.isNaN(price) || price <= 0) return "Consultar precio";
   return new Intl.NumberFormat("es-MX", {
@@ -199,6 +140,15 @@ function switchTab(tabName) {
   Object.entries(dom.panels).forEach(([name, el]) => {
     el.hidden = name !== tabName;
   });
+}
+
+function requireSheetConnection() {
+  if (sheetConnected) return true;
+  switchTab("publish");
+  setSheetLog("Conecta tu Google Sheet con tu clave para guardar cambios.", "error");
+  dom.sheetPassword.focus();
+  showToast("Primero conecta tu Google Sheet");
+  return false;
 }
 
 function renderStats() {
@@ -230,13 +180,11 @@ function renderProductList() {
   dom.productList.innerHTML = catalog.products
     .map((p, idx) => {
       const isAvail = p.available !== false;
-      const isLocalPhoto = String(p.image || "").startsWith("data:image/");
       const priceVal = typeof p.price === "number" && p.price > 0 ? p.price : "";
       return `
         <article class="adm-product-card${isAvail ? "" : " is-soldout"}">
           <div class="adm-thumb">
             <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" />
-            ${isLocalPhoto ? `<span class="new-photo-tag">Foto nueva</span>` : ""}
           </div>
 
           <div class="adm-prod-info">
@@ -277,9 +225,6 @@ function hydrateSettingsForm() {
   dom.setInstagram.value = s.instagram || "";
   dom.setCity.value = s.city || "";
   dom.setNote.value = s.availabilityNote || "";
-  if (dom.btnSaveSettings) {
-    dom.btnSaveSettings.textContent = sheetConnected ? "Guardar en Google Sheets" : "Guardar datos en borrador";
-  }
 }
 
 function compressImage(file, maxW = 960, quality = 0.82) {
@@ -319,7 +264,6 @@ async function handleSelectedPhoto(file) {
   try {
     const dataUrl = await compressImage(file);
     pendingPhotoDataUrl = dataUrl;
-    pendingPhotoName = file.name || "foto.jpg";
     dom.prodPhotoPreview.src = dataUrl;
     dom.prodPhotoPreview.hidden = false;
     dom.prodPhotoPlaceholder.hidden = true;
@@ -332,10 +276,10 @@ async function handleSelectedPhoto(file) {
 }
 
 function openProductModal(index = null) {
+  if (!requireSheetConnection()) return;
   pendingPhotoDataUrl = null;
-  pendingPhotoName = "";
   dom.prodPhotoInput.value = "";
-  dom.editSaveBtn.textContent = sheetConnected ? "Guardar en Google Sheets" : "Guardar en borrador";
+  dom.editSaveBtn.textContent = "Guardar en Google Sheet";
 
   if (index === null) {
     editingId = null;
@@ -411,12 +355,11 @@ function updateSheetPill(connected) {
   sheetConnected = Boolean(connected);
   dom.sheetConnPill.textContent = connected ? "Conectado" : "Sin conectar";
   dom.sheetConnPill.classList.toggle("is-connected", connected);
+  dom.syncBadge.textContent = connected ? "Conectado" : "Sin conectar";
+  dom.syncBadge.classList.toggle("is-dirty", !connected);
   dom.btnSyncSheet.hidden = !connected;
   dom.btnDisconnectSheet.hidden = !connected;
-  if (dom.btnSaveSettings) {
-    dom.btnSaveSettings.textContent = connected ? "Guardar en Google Sheets" : "Guardar datos en borrador";
-  }
-  setDirty(isDirty);
+  dom.catalogConnectHint.hidden = connected;
 }
 
 async function sheetPost(payload) {
@@ -453,13 +396,11 @@ async function connectSheet(silent = false) {
       settings: { ...catalog.settings, ...(data.settings || {}), sheetApiUrl: url },
       products: normalizeProducts(data.products || [])
     };
-    localStorage.removeItem(DRAFT_KEY);
     updateSheetPill(true);
-    setDirty(false);
     renderProductList();
     hydrateSettingsForm();
     if (!silent) {
-      setSheetLog(`¡Conectado! Se cargaron ${catalog.products.length} ramos desde Menú Miev Floristería. Cada cambio que hagas aquí se guarda directo en tu hoja.`, "ok");
+      setSheetLog(`¡Conectado! Se cargaron ${catalog.products.length} ramos desde Menú Miev Floristería.`, "ok");
       showToast("Google Sheet conectado");
     }
     return true;
@@ -474,191 +415,7 @@ async function connectSheet(silent = false) {
   }
 }
 
-// =========================================================
-// GitHub Pages directo (alternativa)
-// =========================================================
-function getGhConfig() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "null");
-    if (saved) return { ...DEFAULT_GH, ...saved };
-  } catch {}
-  return { ...DEFAULT_GH };
-}
-
-function saveGhConfig() {
-  const cfg = {
-    owner: dom.ghOwner.value.trim(),
-    repo: dom.ghRepo.value.trim(),
-    branch: dom.ghBranch.value.trim() || "main",
-    token: dom.ghToken.value.trim()
-  };
-  localStorage.setItem(GH_CFG_KEY, JSON.stringify(cfg));
-  updateConnPill(cfg);
-  return cfg;
-}
-
-function updateConnPill(cfg) {
-  const hasToken = Boolean(cfg && cfg.token && cfg.owner && cfg.repo);
-  dom.connPill.textContent = hasToken ? "Token guardado" : "Sin conectar";
-  dom.connPill.classList.toggle("is-connected", hasToken);
-  dom.btnClearGh.hidden = !hasToken;
-}
-
-function setPublishLog(text, type = "") {
-  dom.publishLog.hidden = false;
-  dom.publishLog.textContent = text;
-  dom.publishLog.className = `publish-log${type ? ` is-${type}` : ""}`;
-}
-
-function utf8ToBase64(str) {
-  const bytes = new TextEncoder().encode(str);
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-async function ghGetSha(cfg, path) {
-  const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${path}?ref=${encodeURIComponent(cfg.branch)}`;
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${cfg.token}`,
-      Accept: "application/vnd.github+json"
-    }
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Error ${res.status} al leer ${path}`);
-  }
-  const data = await res.json();
-  return data.sha || null;
-}
-
-async function ghPutFile(cfg, path, base64Content, message) {
-  const sha = await ghGetSha(cfg, path);
-  const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${path}`;
-  const payload = {
-    message,
-    content: base64Content,
-    branch: cfg.branch
-  };
-  if (sha) payload.sha = sha;
-
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${cfg.token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload)
-  });
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Error ${res.status} al subir ${path}`);
-  }
-}
-
-async function testGitHubConnection() {
-  const cfg = saveGhConfig();
-  if (!cfg.owner || !cfg.repo || !cfg.token) {
-    setPublishLog("Completa usuario, repositorio y tu token privado de GitHub.", "error");
-    return;
-  }
-  dom.btnTestGh.disabled = true;
-  setPublishLog("Probando conexión con GitHub...");
-  try {
-    const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${cfg.token}`,
-        Accept: "application/vnd.github+json"
-      }
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.message || `No se pudo acceder al repositorio (HTTP ${res.status})`);
-    }
-    const repoInfo = await res.json();
-    const canPush = repoInfo.permissions ? repoInfo.permissions.push : true;
-    dom.connPill.textContent = canPush ? "Conectado" : "Solo lectura";
-    dom.connPill.classList.toggle("is-connected", Boolean(canPush));
-    setPublishLog(
-      canPush
-        ? `Conexión exitosa con ${cfg.owner}/${cfg.repo} (rama ${cfg.branch}). Ya puedes publicar cambios.`
-        : "Conectado, pero el token no tiene permiso de escritura (Contents: Read and write).",
-      canPush ? "ok" : "error"
-    );
-  } catch (err) {
-    setPublishLog(`Error de conexión: ${err.message}`, "error");
-  } finally {
-    dom.btnTestGh.disabled = false;
-  }
-}
-
-async function publishToGitHub() {
-  const cfg = saveGhConfig();
-  if (!cfg.token) {
-    switchTab("publish");
-    setPublishLog("Conecta Google Sheets arriba o pega tu token privado de GitHub aquí.", "error");
-    dom.ghToken.focus();
-    return;
-  }
-
-  dom.btnPublishGh.disabled = true;
-  dom.btnDirtyPublish.disabled = true;
-  const logLines = ["Iniciando publicación..."];
-  setPublishLog(logLines.join("\n"));
-
-  try {
-    const clone = JSON.parse(JSON.stringify(catalog));
-    let uploadedCount = 0;
-
-    for (let i = 0; i < clone.products.length; i++) {
-      const p = clone.products[i];
-      if (String(p.image || "").startsWith("data:image/")) {
-        const base64Body = p.image.split(",")[1];
-        const fileName = `${slugify(p.name)}-${Date.now().toString(36)}.jpg`;
-        const assetPath = `assets/${fileName}`;
-        logLines.push(`Subiendo foto: ${assetPath}...`);
-        setPublishLog(logLines.join("\n"));
-        await ghPutFile(cfg, assetPath, base64Body, `Subir foto para ${p.name}`);
-        p.image = assetPath;
-        uploadedCount++;
-      }
-    }
-
-    logLines.push("Actualizando data/catalogo.json...");
-    setPublishLog(logLines.join("\n"));
-    const jsonText = JSON.stringify(clone, null, 2) + "\n";
-    await ghPutFile(cfg, "data/catalogo.json", utf8ToBase64(jsonText), "Actualizar catálogo desde panel admin Miev");
-
-    catalog = clone;
-    localStorage.removeItem(DRAFT_KEY);
-    setDirty(false);
-    renderProductList();
-    logLines.push(
-      `¡Publicado con éxito! (${uploadedCount} ${uploadedCount === 1 ? "foto nueva" : "fotos nuevas"}).`
-    );
-    logLines.push("GitHub Pages actualizará tu página pública en ~30 a 60 segundos.");
-    setPublishLog(logLines.join("\n"), "ok");
-    showToast("Cambios publicados en Miev Floristería");
-  } catch (err) {
-    logLines.push(`Error: ${err.message}`);
-    setPublishLog(logLines.join("\n"), "error");
-    showToast("No se pudo publicar. Revisa el detalle.");
-  } finally {
-    dom.btnPublishGh.disabled = false;
-    dom.btnDirtyPublish.disabled = false;
-  }
-}
-
 async function loadInitialCatalog() {
-  const draftRaw = localStorage.getItem(DRAFT_KEY);
   const savedSheet = getSheetConfig();
 
   try {
@@ -673,10 +430,9 @@ async function loadInitialCatalog() {
       }
     }
   } catch {
-    showToast("No se pudo leer data/catalogo.json");
+    showToast("No se pudo cargar el catálogo base.");
   }
 
-  // Prefill URL de Google Apps Script desde catalogo.json o localStorage
   const prefillUrl = savedSheet.url || catalog.settings.sheetApiUrl || "";
   dom.sheetApiUrl.value = prefillUrl;
   dom.sheetPassword.value = savedSheet.password || "";
@@ -686,19 +442,23 @@ async function loadInitialCatalog() {
     if (ok) return;
   }
 
-  if (draftRaw) {
+  // Si aún no hay clave guardada, mostrar datos en vivo de solo lectura si existe la URL
+  if (prefillUrl) {
     try {
-      const draft = JSON.parse(draftRaw);
-      if (draft && Array.isArray(draft.products)) {
-        catalog = {
-          settings: { ...catalog.settings, ...(draft.settings || {}) },
-          products: normalizeProducts(draft.products)
-        };
-        setDirty(true, "Borrador recuperado en este navegador. Recuerda publicar tus cambios.");
+      const liveRes = await fetch(`${prefillUrl}?v=${Date.now()}`, { cache: "no-store" });
+      if (liveRes.ok) {
+        const liveData = await liveRes.json();
+        if (liveData && liveData.ok && Array.isArray(liveData.products)) {
+          catalog = {
+            settings: { ...catalog.settings, ...(liveData.settings || {}), sheetApiUrl: prefillUrl },
+            products: normalizeProducts(liveData.products)
+          };
+        }
       }
     } catch {}
   }
 
+  updateSheetPill(false);
   renderProductList();
   hydrateSettingsForm();
 }
@@ -708,6 +468,11 @@ async function loadInitialCatalog() {
 // =========================================================
 dom.tabs.forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+});
+
+dom.btnGoConnect.addEventListener("click", () => {
+  switchTab("publish");
+  dom.sheetPassword.focus();
 });
 
 dom.btnAddProduct.addEventListener("click", () => openProductModal(null));
@@ -743,6 +508,8 @@ dom.photoDropzone.addEventListener("drop", (e) => {
 
 dom.productForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!requireSheetConnection()) return;
+
   const name = dom.prodName.value.trim();
   const category = dom.prodCategory.value.trim() || "Ramos";
   const rawPrice = dom.prodPrice.value.trim();
@@ -751,120 +518,69 @@ dom.productForm.addEventListener("submit", async (e) => {
   const description = dom.prodDesc.value.trim();
   const wrap = dom.prodWrap.value.trim();
   const flowers = dom.prodFlowers.value.trim();
+  const existing = editingId ? catalog.products.find((p) => p.id === editingId) : null;
 
-  if (editingId === null && !pendingPhotoDataUrl && !sheetConnected) {
-    showToast("Sube una foto para agregar el nuevo ramo.");
-    return;
-  }
-
-  // Modo directo a Google Sheets + Drive
-  if (sheetConnected) {
-    const existing = editingId ? catalog.products.find((p) => p.id === editingId) : null;
-    dom.editSaveBtn.disabled = true;
-    dom.editSaveBtn.textContent = pendingPhotoDataUrl ? "Subiendo foto a Drive..." : "Guardando...";
-    try {
-      const data = await sheetPost({
-        action: "save_product",
-        product: {
-          id: editingId || "",
-          name,
-          category,
-          price: Number.isFinite(price) && price > 0 ? price : "",
-          available,
-          description,
-          wrap: wrap || "Presentación clásica Miev con sello y tarjeta",
-          flowers: flowers || "Flores frescas de temporada",
-          foto: existing ? (existing.foto || "") : "",
-          fotoUrl: existing && String(existing.image || "").startsWith("http") ? existing.image : ""
-        },
-        photoDataUrl: pendingPhotoDataUrl || ""
-      });
-      catalog.products = normalizeProducts(data.products || []);
-      renderProductList();
-      closeProductModal();
-      showToast(editingId ? `Guardado en Google Sheets: ${name}` : `Ramo agregado a Google Sheets: ${name}`);
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-    } finally {
-      dom.editSaveBtn.disabled = false;
-      dom.editSaveBtn.textContent = "Guardar en Google Sheets";
-    }
-    return;
-  }
-
-  // Modo borrador local / GitHub
-  if (editingId === null) {
-    let id = slugify(name);
-    if (catalog.products.some((p) => p.id === id)) {
-      id = `${id}-${Date.now().toString(36).slice(-4)}`;
-    }
-    catalog.products.unshift({
-      id,
-      name,
-      description,
-      category,
-      price: Number.isFinite(price) && price > 0 ? price : null,
-      available,
-      image: pendingPhotoDataUrl,
-      alt: `${name} de Miev Floristería`,
-      wrap: wrap || "Presentación clásica Miev con sello y tarjeta",
-      flowers: flowers || "Flores frescas de temporada"
+  dom.editSaveBtn.disabled = true;
+  dom.editSaveBtn.textContent = pendingPhotoDataUrl ? "Subiendo foto a Drive..." : "Guardando...";
+  try {
+    const data = await sheetPost({
+      action: "save_product",
+      product: {
+        id: editingId || "",
+        name,
+        category,
+        price: Number.isFinite(price) && price > 0 ? price : "",
+        available,
+        description,
+        wrap: wrap || "Presentación clásica Miev con sello y tarjeta",
+        flowers: flowers || "Flores frescas de temporada",
+        foto: existing ? (existing.foto || "") : "",
+        fotoUrl: existing && String(existing.image || "").startsWith("http") ? existing.image : ""
+      },
+      photoDataUrl: pendingPhotoDataUrl || ""
     });
-    showToast(`Agregado: ${name}`);
-  } else {
-    const target = catalog.products.find((p) => p.id === editingId);
-    if (target) {
-      target.name = name;
-      target.category = category;
-      target.price = Number.isFinite(price) && price > 0 ? price : null;
-      target.available = available;
-      target.description = description;
-      target.wrap = wrap;
-      target.flowers = flowers;
-      if (pendingPhotoDataUrl) {
-        target.image = pendingPhotoDataUrl;
-      }
-      target.alt = `${name} de Miev Floristería`;
-      showToast(`Actualizado: ${name}`);
-    }
+    catalog.products = normalizeProducts(data.products || []);
+    renderProductList();
+    closeProductModal();
+    showToast(editingId ? `Guardado: ${name}` : `Ramo agregado: ${name}`);
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  } finally {
+    dom.editSaveBtn.disabled = false;
+    dom.editSaveBtn.textContent = "Guardar en Google Sheet";
   }
-
-  saveDraft();
-  renderProductList();
-  closeProductModal();
 });
 
 dom.productList.addEventListener("change", async (e) => {
   const input = e.target.closest("[data-price-index]");
   if (!input) return;
   const idx = Number(input.dataset.priceIndex);
-  const raw = input.value.trim();
-  const num = raw === "" ? null : Number(raw);
-  const cleanPrice = Number.isFinite(num) && num > 0 ? num : null;
   const target = catalog.products[idx];
+  if (!target) return;
 
-  if (sheetConnected && target) {
-    input.disabled = true;
-    try {
-      const data = await sheetPost({
-        action: "update_price",
-        id: target.id,
-        price: cleanPrice === null ? "" : cleanPrice
-      });
-      catalog.products = normalizeProducts(data.products || []);
-      renderProductList();
-      showToast(`Precio actualizado en Google Sheets: ${target.name}`);
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-      input.disabled = false;
-    }
+  if (!requireSheetConnection()) {
+    input.value = typeof target.price === "number" && target.price > 0 ? target.price : "";
     return;
   }
 
-  target.price = cleanPrice;
-  saveDraft();
-  renderProductList();
-  showToast("Precio actualizado en borrador");
+  const raw = input.value.trim();
+  const num = raw === "" ? null : Number(raw);
+  const cleanPrice = Number.isFinite(num) && num > 0 ? num : null;
+
+  input.disabled = true;
+  try {
+    const data = await sheetPost({
+      action: "update_price",
+      id: target.id,
+      price: cleanPrice === null ? "" : cleanPrice
+    });
+    catalog.products = normalizeProducts(data.products || []);
+    renderProductList();
+    showToast(`Precio actualizado: ${target.name}`);
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+    input.disabled = false;
+  }
 });
 
 dom.productList.addEventListener("click", async (e) => {
@@ -878,55 +594,45 @@ dom.productList.addEventListener("click", async (e) => {
   if (action === "edit") {
     openProductModal(idx);
   } else if (action === "toggle") {
+    if (!requireSheetConnection()) return;
     const nextAvail = p.available === false;
-    if (sheetConnected) {
-      btn.disabled = true;
-      try {
-        const data = await sheetPost({
-          action: "toggle_available",
-          id: p.id,
-          available: nextAvail
-        });
-        catalog.products = normalizeProducts(data.products || []);
-        renderProductList();
-        showToast(nextAvail ? "Disponible en Google Sheets" : "Marcado como agotado en Google Sheets");
-      } catch (err) {
-        showToast(`Error: ${err.message}`);
-        btn.disabled = false;
-      }
-      return;
+    btn.disabled = true;
+    try {
+      const data = await sheetPost({
+        action: "toggle_available",
+        id: p.id,
+        available: nextAvail
+      });
+      catalog.products = normalizeProducts(data.products || []);
+      renderProductList();
+      showToast(nextAvail ? "Marcado como disponible" : "Marcado como agotado");
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+      btn.disabled = false;
     }
-    p.available = nextAvail;
-    saveDraft();
-    renderProductList();
-    showToast(p.available ? "Marcado como disponible" : "Marcado como agotado");
   } else if (action === "delete") {
+    if (!requireSheetConnection()) return;
     if (!confirm(`¿Eliminar "${p.name}" del catálogo?`)) return;
-    if (sheetConnected) {
-      btn.disabled = true;
-      try {
-        const data = await sheetPost({
-          action: "delete_product",
-          id: p.id
-        });
-        catalog.products = normalizeProducts(data.products || []);
-        renderProductList();
-        showToast("Ramo eliminado de Google Sheets");
-      } catch (err) {
-        showToast(`Error: ${err.message}`);
-        btn.disabled = false;
-      }
-      return;
+    btn.disabled = true;
+    try {
+      const data = await sheetPost({
+        action: "delete_product",
+        id: p.id
+      });
+      catalog.products = normalizeProducts(data.products || []);
+      renderProductList();
+      showToast("Ramo eliminado de Google Sheet");
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+      btn.disabled = false;
     }
-    catalog.products.splice(idx, 1);
-    saveDraft();
-    renderProductList();
-    showToast("Ramo eliminado del borrador");
   }
 });
 
 dom.settingsForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!requireSheetConnection()) return;
+
   const nextSettings = {
     brandName: dom.setBrand.value.trim() || "Miev Floristería",
     currency: dom.setCurrency.value || "MXN",
@@ -936,28 +642,19 @@ dom.settingsForm.addEventListener("submit", async (e) => {
     availabilityNote: dom.setNote.value.trim() || "Pedidos bajo cotización y disponibilidad de temporada"
   };
 
-  if (sheetConnected) {
-    dom.btnSaveSettings.disabled = true;
-    try {
-      const data = await sheetPost({ action: "save_settings", settings: nextSettings });
-      catalog.settings = { ...catalog.settings, ...(data.settings || nextSettings) };
-      renderProductList();
-      showToast("Datos guardados en Google Sheets");
-    } catch (err) {
-      showToast(`Error: ${err.message}`);
-    } finally {
-      dom.btnSaveSettings.disabled = false;
-    }
-    return;
+  dom.btnSaveSettings.disabled = true;
+  try {
+    const data = await sheetPost({ action: "save_settings", settings: nextSettings });
+    catalog.settings = { ...catalog.settings, ...(data.settings || nextSettings) };
+    renderProductList();
+    showToast("Datos guardados en Google Sheet");
+  } catch (err) {
+    showToast(`Error: ${err.message}`);
+  } finally {
+    dom.btnSaveSettings.disabled = false;
   }
-
-  catalog.settings = { ...catalog.settings, ...nextSettings };
-  saveDraft();
-  renderProductList();
-  showToast("Datos guardados en borrador");
 });
 
-// Google Sheets buttons
 dom.btnConnectSheet.addEventListener("click", () => connectSheet(false));
 dom.btnSyncSheet.addEventListener("click", () => connectSheet(false));
 dom.btnDisconnectSheet.addEventListener("click", () => {
@@ -968,70 +665,8 @@ dom.btnDisconnectSheet.addEventListener("click", () => {
   showToast("Google Sheet desconectado");
 });
 
-// GitHub buttons
-dom.btnTestGh.addEventListener("click", testGitHubConnection);
-dom.btnPublishGh.addEventListener("click", publishToGitHub);
-dom.btnDirtyPublish.addEventListener("click", publishToGitHub);
-
-dom.btnClearGh.addEventListener("click", () => {
-  dom.ghToken.value = "";
-  const cfg = saveGhConfig();
-  updateConnPill(cfg);
-  setPublishLog("Token eliminado de este navegador.");
-  showToast("GitHub desconectado");
-});
-
-dom.btnExportJson.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(catalog, null, 2) + "\n"], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "catalogo.json";
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast("catalogo.json descargado");
-});
-
-dom.inputImportJson.addEventListener("change", async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const data = JSON.parse(text);
-    if (!data || !Array.isArray(data.products)) throw new Error("Formato inválido");
-    catalog = {
-      settings: { ...catalog.settings, ...(data.settings || {}) },
-      products: normalizeProducts(data.products)
-    };
-    saveDraft();
-    renderProductList();
-    hydrateSettingsForm();
-    showToast("Catálogo importado en borrador");
-  } catch {
-    showToast("El archivo JSON no es válido.");
-  }
-  e.target.value = "";
-});
-
-dom.btnResetDraft.addEventListener("click", async () => {
-  if (!confirm("¿Descartar los cambios no publicados y recargar el catálogo actual?")) return;
-  localStorage.removeItem(DRAFT_KEY);
-  setDirty(false);
-  await loadInitialCatalog();
-  showToast("Borrador descartado");
-});
-
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !dom.editModal.hidden) closeProductModal();
 });
 
-// Init
-(function init() {
-  const gh = getGhConfig();
-  dom.ghOwner.value = gh.owner;
-  dom.ghRepo.value = gh.repo;
-  dom.ghBranch.value = gh.branch;
-  dom.ghToken.value = gh.token;
-  updateConnPill(gh);
-  loadInitialCatalog();
-})();
+loadInitialCatalog();

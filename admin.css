@@ -841,3 +841,23 @@ h2 {
     justify-content: center;
   }
 }
+
+.adm-card-narrow {
+  max-width: 680px;
+}
+
+.connect-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border-radius: var(--radius-md);
+  background: var(--amber-bg);
+  border: 1px solid #ebd2a2;
+  font-size: 0.9rem;
+  color: var(--amber);
+}
+

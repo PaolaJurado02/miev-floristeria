@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Panel Administrativo — Miev Floristería</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 80' fill='none'%3E%3Crect width='64' height='80' rx='16' fill='%231b1917'/%3E%3Cpath d='M32 64C32 52 31 43 33 35C35 27 25 24 24 17C23 11 29 8 35 10C41 12 42 19 37 24C32 28 23 27 21 20C20 15 25 10 31 14C37 17 38 26 34 32C30 37 32 46 32 64Z' stroke='%23faf7f2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="admin.css?v=2" />
+  <link rel="stylesheet" href="admin.css?v=3" />
 </head>
 <body>
   <header class="adm-header">
@@ -23,11 +23,10 @@
             <span class="brand-sub">Admin</span>
           </span>
         </a>
-        <span class="status-badge" id="sync-status-badge">Al día</span>
+        <span class="status-badge is-dirty" id="sync-status-badge">Sin conectar</span>
       </div>
 
       <div class="adm-header-actions">
-        <a href="index.html?preview=local" class="btn btn-ghost btn-sm" id="btn-preview-top">Vista previa</a>
         <a href="index.html" class="btn btn-primary btn-sm" id="btn-view-store">Ver tienda</a>
       </div>
     </div>
@@ -37,7 +36,7 @@
     <div class="adm-intro">
       <div>
         <h1>Panel administrativo</h1>
-        <p>Sube fotos, ajusta precios, agrega nuevos ramos y publica los cambios en tu tienda.</p>
+        <p>Sube fotos, ajusta precios y agrega nuevos ramos directo en tu Google Sheet.</p>
       </div>
       <button type="button" class="btn btn-primary" id="btn-add-product">+ Agregar nuevo ramo</button>
     </div>
@@ -51,7 +50,7 @@
         Datos del negocio
       </button>
       <button type="button" class="adm-tab" role="tab" aria-selected="false" data-tab="publish" id="tab-publish">
-        Publicar y conexión
+        Google Sheet
       </button>
     </nav>
 
@@ -76,6 +75,11 @@
         </div>
       </div>
 
+      <div class="connect-hint" id="catalog-connect-hint" hidden>
+        <span>Para guardar precios, agregar ramos o subir fotos, conecta tu Google Sheet con tu clave.</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-go-connect">Conectar Google Sheet</button>
+      </div>
+
       <div class="adm-product-list" id="adm-product-list">
         <!-- Renderizado dinámicamente -->
       </div>
@@ -86,7 +90,7 @@
       <form class="adm-card form-stack" id="settings-form">
         <div>
           <h2>Información de contacto</h2>
-          <p class="card-desc">Estos datos se muestran en el pie de página y activan los botones directos de WhatsApp al hacer pedidos.</p>
+          <p class="card-desc">Estos datos se guardan en tu Google Sheet y activan los botones directos de WhatsApp al hacer pedidos.</p>
         </div>
 
         <div class="field-row">
@@ -117,7 +121,7 @@
 
         <div class="field">
           <label for="set-city">Ciudad o zonas de entrega</label>
-          <input type="text" id="set-city" placeholder="Ej. Monterrey y área metropolitana" />
+          <input type="text" id="set-city" placeholder="Ej. Ciudad Juárez, Chihuahua" />
         </div>
 
         <div class="field">
@@ -126,140 +130,55 @@
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="btn-save-settings">Guardar datos en borrador</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-settings">Guardar en Google Sheet</button>
         </div>
       </form>
     </section>
 
-    <!-- Sección: Publicar y conexión -->
+    <!-- Sección: Google Sheet (único método de conexión) -->
     <section class="adm-panel" id="panel-publish" hidden>
-      <div class="publish-grid">
-        <div class="form-stack">
-          <!-- Opción principal: Google Sheets + Drive -->
-          <div class="adm-card form-stack">
-            <div class="card-head-row">
-              <div>
-                <h2>Conectar con Google Sheets</h2>
-                <p class="card-desc">Edita precios, agrega ramos y sube fotos desde aquí. Todo se guarda directo en tu hoja <strong>Menú Miev Floristería</strong> y tu carpeta <strong>Fotos Miev</strong>, sin tocar GitHub.</p>
-              </div>
-              <span class="conn-pill" id="sheet-conn-pill">Sin conectar</span>
-            </div>
-
-            <div class="field">
-              <label for="sheet-api-url">URL de tu Web App de Google Apps Script</label>
-              <input type="url" id="sheet-api-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
-            </div>
-
-            <div class="field">
-              <label for="sheet-password">Tu clave de administración</label>
-              <input type="password" id="sheet-password" placeholder="La clave que pusiste en Code.gs" autocomplete="off" />
-            </div>
-
-            <p class="security-note">
-              Cuando conectas Google Sheets, cada cambio que guardas aquí se actualiza al instante en la hoja y lo ven todos tus clientes. Tu clave se guarda solo en tu navegador.
-            </p>
-
-            <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btn-connect-sheet">Conectar Google Sheet</button>
-              <button type="button" class="btn btn-ghost" id="btn-sync-sheet" hidden>Recargar de la hoja</button>
-              <button type="button" class="btn btn-ghost" id="btn-disconnect-sheet" hidden>Desconectar</button>
-            </div>
-
-            <div class="publish-log" id="sheet-log" hidden></div>
-
-            <details class="help-accordion">
-              <summary>¿Cómo activo la conexión con mi hoja en 2 minutos?</summary>
-              <ol>
-                <li>Abre tu hoja <strong>Menú Miev Floristería</strong> en Google Sheets.</li>
-                <li>Ve a <strong>Extensiones → Apps Script</strong>.</li>
-                <li>Pega el archivo <code>google-apps-script/Code.gs</code> del repositorio y cambia <code>ADMIN_PASSWORD</code> por tu propia clave secreta.</li>
-                <li>Pulsa <strong>Implementar → Nueva implementación → Aplicación web</strong> (<em>Ejecutar como: Yo</em> y <em>Acceso: Cualquier usuario</em>).</li>
-                <li>Copia la URL que termina en <code>/exec</code>, pégala arriba junto con tu clave y pulsa <strong>Conectar Google Sheet</strong>.</li>
-              </ol>
-            </details>
+      <div class="adm-card adm-card-narrow form-stack">
+        <div class="card-head-row">
+          <div>
+            <h2>Google Sheet</h2>
+            <p class="card-desc">Todo lo que edites aquí se guarda al instante en tu hoja <strong>Menú Miev Floristería</strong> y las fotos nuevas se suben a tu carpeta <strong>Fotos Miev</strong>.</p>
           </div>
-
-          <!-- Opción alternativa: GitHub Pages directo -->
-          <div class="adm-card form-stack">
-            <div class="card-head-row">
-              <div>
-                <h2>Publicar directo a GitHub (alternativa)</h2>
-                <p class="card-desc">Si prefieres guardar todo solo en el repositorio sin Google Sheets, pega tu token una sola vez aquí.</p>
-              </div>
-              <span class="conn-pill" id="conn-pill">Sin conectar</span>
-            </div>
-
-            <div class="field-row">
-              <div class="field">
-                <label for="gh-owner">Usuario de GitHub</label>
-                <input type="text" id="gh-owner" value="PaolaJurado02" />
-              </div>
-              <div class="field">
-                <label for="gh-repo">Repositorio</label>
-                <input type="text" id="gh-repo" value="miev-floristeria" />
-              </div>
-            </div>
-
-            <div class="field-row">
-              <div class="field">
-                <label for="gh-branch">Rama</label>
-                <input type="text" id="gh-branch" value="main" />
-              </div>
-              <div class="field">
-                <label for="gh-token">Token personal privado de GitHub</label>
-                <input type="password" id="gh-token" placeholder="github_pat_..." autocomplete="off" />
-              </div>
-            </div>
-
-            <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btn-test-gh">Conectar y probar</button>
-              <button type="button" class="btn btn-wine" id="btn-publish-gh">Publicar cambios ahora</button>
-              <button type="button" class="btn btn-ghost" id="btn-clear-gh" hidden>Desconectar</button>
-            </div>
-
-            <div class="publish-log" id="publish-log" hidden></div>
-
-            <details class="help-accordion">
-              <summary>¿Cómo creo mi token privado de GitHub en 1 minuto?</summary>
-              <ol>
-                <li>Entra a <strong>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong>.</li>
-                <li>Presiona <strong>Generate new token</strong> y ponle nombre <em>Miev Admin</em>.</li>
-                <li>En <strong>Repository access</strong>, elige <strong>Only select repositories</strong> y selecciona <code>miev-floristeria</code>.</li>
-                <li>En <strong>Repository permissions → Contents</strong>, selecciona <strong>Read and write</strong>.</li>
-                <li>Genera el token, cópialo y pégalo arriba. ¡Listo!</li>
-              </ol>
-            </details>
-          </div>
+          <span class="conn-pill" id="sheet-conn-pill">Sin conectar</span>
         </div>
 
-        <div class="adm-card form-stack">
-          <h2>Respaldo y borrador local</h2>
-          <p class="card-desc">Puedes descargar tu catálogo en cualquier momento o probar cambios antes de publicarlos.</p>
-
-          <div class="backup-actions">
-            <a href="index.html?preview=local" class="btn btn-ghost btn-full">Abrir vista previa del borrador</a>
-            <button type="button" class="btn btn-ghost btn-full" id="btn-export-json">Descargar catalogo.json</button>
-            <label class="btn btn-ghost btn-full file-btn" for="input-import-json">
-              Importar catalogo.json
-              <input type="file" id="input-import-json" accept="application/json,.json" hidden />
-            </label>
-            <button type="button" class="btn btn-danger-outline btn-full" id="btn-reset-draft">Descartar borrador y recargar publicado</button>
-          </div>
+        <div class="field">
+          <label for="sheet-api-url">URL de tu Web App de Google Apps Script</label>
+          <input type="url" id="sheet-api-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
         </div>
+
+        <div class="field">
+          <label for="sheet-password">Tu clave de administración</label>
+          <input type="password" id="sheet-password" placeholder="La clave que pusiste en Code.gs" autocomplete="off" />
+        </div>
+
+        <p class="security-note">
+          Tu clave se guarda <strong>únicamente en este navegador</strong> para que no tengas que escribirla cada vez que entres.
+        </p>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-connect-sheet">Conectar Google Sheet</button>
+          <button type="button" class="btn btn-ghost" id="btn-sync-sheet" hidden>Recargar de la hoja</button>
+          <button type="button" class="btn btn-ghost" id="btn-disconnect-sheet" hidden>Desconectar</button>
+        </div>
+
+        <div class="publish-log" id="sheet-log" hidden></div>
+
+        <details class="help-accordion">
+          <summary>¿Cómo funciona?</summary>
+          <ol>
+            <li>La URL de tu hoja ya está lista arriba.</li>
+            <li>Escribe tu clave secreta y presiona <strong>Conectar Google Sheet</strong>.</li>
+            <li>A partir de ese momento, cualquier cambio en <strong>Catálogo</strong> o <strong>Datos del negocio</strong> se actualiza en vivo en tu tienda.</li>
+          </ol>
+        </details>
       </div>
     </section>
   </main>
-
-  <!-- Barra inferior fija si hay cambios pendientes -->
-  <div class="dirty-bar" id="dirty-bar" hidden>
-    <div class="adm-container dirty-inner">
-      <span id="dirty-message">Tienes cambios sin publicar en tu borrador.</span>
-      <div class="btn-row">
-        <a href="index.html?preview=local" class="btn btn-light btn-sm">Vista previa</a>
-        <button type="button" class="btn btn-wine btn-sm" id="btn-dirty-publish">Publicar cambios</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal agregar / editar ramo -->
   <div class="modal-backdrop" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title" hidden>
@@ -341,7 +260,7 @@
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="edit-cancel-btn">Cancelar</button>
-          <button type="submit" class="btn btn-primary" id="edit-save-btn">Guardar en borrador</button>
+          <button type="submit" class="btn btn-primary" id="edit-save-btn">Guardar en Google Sheet</button>
         </div>
       </form>
     </div>
@@ -349,6 +268,6 @@
 
   <div class="toast" id="adm-toast" role="status" aria-live="polite"></div>
 
-  <script src="admin.js?v=2"></script>
+  <script src="admin.js?v=3"></script>
 </body>
 </html>
