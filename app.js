@@ -126,7 +126,22 @@ function escapeHtml(str) {
 }
 
 function cleanPhone(raw) {
-  return String(raw || "").replace(/[^\d]/g, "");
+  let digits = String(raw || "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  // Quitar prefijo internacional 00 o 011 si existiera
+  if (digits.startsWith("011")) digits = digits.slice(3);
+  else if (digits.startsWith("00")) digits = digits.slice(2);
+  // Si es número mexicano de 10 dígitos (sin código de país), anteponer 52
+  if (digits.length === 10 && (MIEV_CONFIG.currency || "MXN") === "MXN") {
+    digits = `52${digits}`;
+  }
+  return digits;
+}
+
+function buildWhatsappUrl(text) {
+  const waDigits = cleanPhone(MIEV_CONFIG.whatsapp);
+  if (!waDigits) return "";
+  return `https://wa.me/${waDigits}?text=${encodeURIComponent(text)}`;
 }
 
 function formatPrice(price) {
@@ -159,10 +174,13 @@ function applySettings() {
   const city = String(MIEV_CONFIG.city || "").trim();
 
   let hasAny = false;
-  if (waDigits && dom.footerWhatsapp) {
-    dom.footerWhatsapp.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hola ${MIEV_CONFIG.brandName || "Miev Floristería"}, me gustaría información sobre sus arreglos.`)}`;
+  const footerWaUrl = buildWhatsappUrl(`Hola ${MIEV_CONFIG.brandName || "Miev Floristería"}, me gustaría información sobre sus arreglos.`);
+  if (footerWaUrl && dom.footerWhatsapp) {
+    dom.footerWhatsapp.href = footerWaUrl;
     dom.footerWhatsapp.hidden = false;
     hasAny = true;
+  } else if (dom.footerWhatsapp) {
+    dom.footerWhatsapp.hidden = true;
   }
   if (igHandle && dom.footerInstagram) {
     const igUrl = igHandle.startsWith("http") ? igHandle : `https://instagram.com/${igHandle}`;
@@ -346,13 +364,13 @@ function buildBagSummary() {
 }
 
 function updateBagWhatsappLink() {
-  const waDigits = cleanPhone(MIEV_CONFIG.whatsapp);
-  if (!waDigits) {
+  const waUrl = buildWhatsappUrl(buildBagSummary());
+  if (!waUrl || bag.length === 0) {
     dom.bagWhatsapp.hidden = true;
+    dom.bagWhatsapp.href = "#";
     return;
   }
-  const msg = encodeURIComponent(buildBagSummary());
-  dom.bagWhatsapp.href = `https://wa.me/${waDigits}?text=${msg}`;
+  dom.bagWhatsapp.href = waUrl;
   dom.bagWhatsapp.hidden = false;
 }
 
@@ -572,6 +590,13 @@ dom.bagItems.addEventListener("click", (e) => {
 
 dom.bagCustomer.addEventListener("input", updateBagWhatsappLink);
 dom.bagDate.addEventListener("change", updateBagWhatsappLink);
+dom.bagWhatsapp.addEventListener("click", (e) => {
+  updateBagWhatsappLink();
+  if (dom.bagWhatsapp.hidden || !dom.bagWhatsapp.getAttribute("href").startsWith("https://wa.me/")) {
+    e.preventDefault();
+    showToast("Configura el número de WhatsApp en Admin.");
+  }
+});
 dom.bagCopyBtn.addEventListener("click", () => {
   copyText(buildBagSummary(), "Resumen del pedido copiado");
 });
@@ -600,12 +625,13 @@ dom.customForm.addEventListener("submit", (e) => {
   dom.customSummaryText.textContent = summary;
   dom.customResult.hidden = false;
 
-  const waDigits = cleanPhone(MIEV_CONFIG.whatsapp);
-  if (waDigits) {
-    dom.customWhatsapp.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(summary)}`;
+  const customWaUrl = buildWhatsappUrl(summary);
+  if (customWaUrl) {
+    dom.customWhatsapp.href = customWaUrl;
     dom.customWhatsapp.hidden = false;
   } else {
     dom.customWhatsapp.hidden = true;
+    dom.customWhatsapp.href = "#";
   }
 
   showToast("Resumen de encargo listo");
