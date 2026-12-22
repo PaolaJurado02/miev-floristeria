@@ -87,6 +87,8 @@ const dom = {
   prodDesc: document.getElementById("prod-desc"),
   prodWrap: document.getElementById("prod-wrap"),
   prodFlowers: document.getElementById("prod-flowers"),
+  loadingOverlay: document.getElementById("adm-loading-overlay"),
+  loadingText: document.getElementById("adm-loading-text"),
   toast: document.getElementById("adm-toast")
 };
 
@@ -120,6 +122,42 @@ function showToast(msg) {
   dom.toast.classList.add("is-visible");
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => dom.toast.classList.remove("is-visible"), 2800);
+}
+
+function showLoading(message = "Cargando desde Google Sheet...") {
+  if (dom.loadingText) dom.loadingText.textContent = message;
+  if (dom.loadingOverlay) dom.loadingOverlay.hidden = false;
+  if (dom.syncBadge) {
+    dom.syncBadge.textContent = "Cargando...";
+    dom.syncBadge.classList.remove("is-dirty");
+    dom.syncBadge.classList.add("is-loading");
+  }
+}
+
+function hideLoading() {
+  if (dom.loadingOverlay) dom.loadingOverlay.hidden = true;
+  if (dom.syncBadge) {
+    dom.syncBadge.classList.remove("is-loading");
+    dom.syncBadge.textContent = sheetConnected ? "Conectado" : "Sin conectar";
+    dom.syncBadge.classList.toggle("is-dirty", !sheetConnected);
+  }
+}
+
+function renderSkeletons(count = 3) {
+  dom.productList.setAttribute("aria-busy", "true");
+  dom.productList.innerHTML = Array.from({ length: count })
+    .map(() => `
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skel skel-thumb"></div>
+        <div class="skel-body">
+          <div class="skel skel-chip"></div>
+          <div class="skel skel-title"></div>
+          <div class="skel skel-line"></div>
+        </div>
+        <div class="skel skel-action"></div>
+      </div>
+    `)
+    .join("");
 }
 
 function formatPriceLabel(price) {
@@ -166,6 +204,7 @@ function renderStats() {
 
 function renderProductList() {
   renderStats();
+  dom.productList.setAttribute("aria-busy", "false");
 
   if (catalog.products.length === 0) {
     dom.productList.innerHTML = `
@@ -355,6 +394,7 @@ function updateSheetPill(connected) {
   sheetConnected = Boolean(connected);
   dom.sheetConnPill.textContent = connected ? "Conectado" : "Sin conectar";
   dom.sheetConnPill.classList.toggle("is-connected", connected);
+  dom.syncBadge.classList.remove("is-loading");
   dom.syncBadge.textContent = connected ? "Conectado" : "Sin conectar";
   dom.syncBadge.classList.toggle("is-dirty", !connected);
   dom.btnSyncSheet.hidden = !connected;
@@ -379,7 +419,7 @@ async function sheetPost(payload) {
   return data;
 }
 
-async function connectSheet(silent = false) {
+async function connectSheet(silent = false, label = "Cargando precios desde Google Sheet...") {
   const url = dom.sheetApiUrl.value.trim();
   const password = dom.sheetPassword.value;
   if (!url || !password) {
@@ -387,7 +427,13 @@ async function connectSheet(silent = false) {
     return false;
   }
   dom.btnConnectSheet.disabled = true;
-  if (!silent) setSheetLog("Verificando conexión con Menú Miev Floristería...");
+  dom.btnSyncSheet.disabled = true;
+  if (!silent) {
+    showLoading(label);
+    setSheetLog("Verificando conexión con Menú Miev Floristería...");
+  } else {
+    renderSkeletons(3);
+  }
   saveSheetConfig(url, password);
 
   try {
@@ -412,11 +458,17 @@ async function connectSheet(silent = false) {
     return false;
   } finally {
     dom.btnConnectSheet.disabled = false;
+    dom.btnSyncSheet.disabled = false;
+    if (!silent) hideLoading();
   }
 }
 
 async function loadInitialCatalog() {
   const savedSheet = getSheetConfig();
+  renderSkeletons(3);
+  dom.syncBadge.textContent = "Cargando...";
+  dom.syncBadge.classList.remove("is-dirty");
+  dom.syncBadge.classList.add("is-loading");
 
   try {
     const res = await fetch(`data/catalogo.json?v=${Date.now()}`, { cache: "no-store" });
@@ -521,7 +573,9 @@ dom.productForm.addEventListener("submit", async (e) => {
   const existing = editingId ? catalog.products.find((p) => p.id === editingId) : null;
 
   dom.editSaveBtn.disabled = true;
-  dom.editSaveBtn.textContent = pendingPhotoDataUrl ? "Subiendo foto a Drive..." : "Guardando...";
+  const saveMsg = pendingPhotoDataUrl ? "Subiendo foto a Drive y guardando..." : "Guardando en Google Sheet...";
+  dom.editSaveBtn.textContent = saveMsg;
+  showLoading(saveMsg);
   try {
     const data = await sheetPost({
       action: "save_product",
@@ -548,6 +602,7 @@ dom.productForm.addEventListener("submit", async (e) => {
   } finally {
     dom.editSaveBtn.disabled = false;
     dom.editSaveBtn.textContent = "Guardar en Google Sheet";
+    hideLoading();
   }
 });
 
@@ -568,6 +623,7 @@ dom.productList.addEventListener("change", async (e) => {
   const cleanPrice = Number.isFinite(num) && num > 0 ? num : null;
 
   input.disabled = true;
+  showLoading("Actualizando precio en Google Sheet...");
   try {
     const data = await sheetPost({
       action: "update_price",
@@ -580,6 +636,8 @@ dom.productList.addEventListener("change", async (e) => {
   } catch (err) {
     showToast(`Error: ${err.message}`);
     input.disabled = false;
+  } finally {
+    hideLoading();
   }
 });
 
@@ -597,6 +655,7 @@ dom.productList.addEventListener("click", async (e) => {
     if (!requireSheetConnection()) return;
     const nextAvail = p.available === false;
     btn.disabled = true;
+    showLoading("Actualizando disponibilidad...");
     try {
       const data = await sheetPost({
         action: "toggle_available",
@@ -609,11 +668,14 @@ dom.productList.addEventListener("click", async (e) => {
     } catch (err) {
       showToast(`Error: ${err.message}`);
       btn.disabled = false;
+    } finally {
+      hideLoading();
     }
   } else if (action === "delete") {
     if (!requireSheetConnection()) return;
     if (!confirm(`¿Eliminar "${p.name}" del catálogo?`)) return;
     btn.disabled = true;
+    showLoading("Eliminando de Google Sheet...");
     try {
       const data = await sheetPost({
         action: "delete_product",
@@ -625,6 +687,8 @@ dom.productList.addEventListener("click", async (e) => {
     } catch (err) {
       showToast(`Error: ${err.message}`);
       btn.disabled = false;
+    } finally {
+      hideLoading();
     }
   }
 });
@@ -643,6 +707,7 @@ dom.settingsForm.addEventListener("submit", async (e) => {
   };
 
   dom.btnSaveSettings.disabled = true;
+  showLoading("Guardando datos del negocio...");
   try {
     const data = await sheetPost({ action: "save_settings", settings: nextSettings });
     catalog.settings = { ...catalog.settings, ...(data.settings || nextSettings) };
@@ -652,11 +717,12 @@ dom.settingsForm.addEventListener("submit", async (e) => {
     showToast(`Error: ${err.message}`);
   } finally {
     dom.btnSaveSettings.disabled = false;
+    hideLoading();
   }
 });
 
-dom.btnConnectSheet.addEventListener("click", () => connectSheet(false));
-dom.btnSyncSheet.addEventListener("click", () => connectSheet(false));
+dom.btnConnectSheet.addEventListener("click", () => connectSheet(false, "Conectando con Google Sheet..."));
+dom.btnSyncSheet.addEventListener("click", () => connectSheet(false, "Recargando precios desde Google Sheet..."));
 dom.btnDisconnectSheet.addEventListener("click", () => {
   localStorage.removeItem(SHEET_CFG_KEY);
   dom.sheetPassword.value = "";

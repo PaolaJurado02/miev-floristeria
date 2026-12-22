@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Panel Administrativo — Miev Floristería</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 80' fill='none'%3E%3Crect width='64' height='80' rx='16' fill='%231b1917'/%3E%3Cpath d='M32 64C32 52 31 43 33 35C35 27 25 24 24 17C23 11 29 8 35 10C41 12 42 19 37 24C32 28 23 27 21 20C20 15 25 10 31 14C37 17 38 26 34 32C30 37 32 46 32 64Z' stroke='%23faf7f2' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="admin.css?v=3" />
+  <link rel="stylesheet" href="admin.css?v=4" />
 </head>
 <body>
   <header class="adm-header">
@@ -23,7 +23,7 @@
             <span class="brand-sub">Admin</span>
           </span>
         </a>
-        <span class="status-badge is-dirty" id="sync-status-badge">Sin conectar</span>
+        <span class="status-badge is-loading" id="sync-status-badge">Cargando...</span>
       </div>
 
       <div class="adm-header-actions">
@@ -44,7 +44,7 @@
     <!-- Pestañas -->
     <nav class="adm-tabs" role="tablist" aria-label="Secciones administrativas">
       <button type="button" class="adm-tab is-active" role="tab" aria-selected="true" data-tab="catalog" id="tab-catalog">
-        Catálogo <span class="tab-count" id="tab-catalog-count">0</span>
+        Catálogo <span class="tab-count" id="tab-catalog-count">—</span>
       </button>
       <button type="button" class="adm-tab" role="tab" aria-selected="false" data-tab="settings" id="tab-settings">
         Datos del negocio
@@ -59,19 +59,19 @@
       <div class="stats-strip" aria-label="Resumen del catálogo">
         <div class="stat-item">
           <span class="stat-label">Total arreglos</span>
-          <strong id="stat-total">0</strong>
+          <strong id="stat-total">—</strong>
         </div>
         <div class="stat-item">
           <span class="stat-label">Disponibles</span>
-          <strong id="stat-available">0</strong>
+          <strong id="stat-available">—</strong>
         </div>
         <div class="stat-item">
           <span class="stat-label">Con precio</span>
-          <strong id="stat-priced">0</strong>
+          <strong id="stat-priced">—</strong>
         </div>
         <div class="stat-item">
           <span class="stat-label">Agotados</span>
-          <strong id="stat-soldout">0</strong>
+          <strong id="stat-soldout">—</strong>
         </div>
       </div>
 
@@ -80,8 +80,34 @@
         <button type="button" class="btn btn-primary btn-sm" id="btn-go-connect">Conectar Google Sheet</button>
       </div>
 
-      <div class="adm-product-list" id="adm-product-list">
-        <!-- Renderizado dinámicamente -->
+      <div class="adm-product-list" id="adm-product-list" aria-busy="true">
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skel skel-thumb"></div>
+          <div class="skel-body">
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+          </div>
+          <div class="skel skel-action"></div>
+        </div>
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skel skel-thumb"></div>
+          <div class="skel-body">
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+          </div>
+          <div class="skel skel-action"></div>
+        </div>
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skel skel-thumb"></div>
+          <div class="skel-body">
+            <div class="skel skel-chip"></div>
+            <div class="skel skel-title"></div>
+            <div class="skel skel-line"></div>
+          </div>
+          <div class="skel skel-action"></div>
+        </div>
       </div>
     </section>
 
@@ -266,8 +292,15 @@
     </div>
   </div>
 
+  <div class="loading-overlay" id="adm-loading-overlay" role="status" aria-live="polite" hidden>
+    <div class="loading-card">
+      <span class="spinner" aria-hidden="true"></span>
+      <p id="adm-loading-text">Cargando desde Google Sheet...</p>
+    </div>
+  </div>
+
   <div class="toast" id="adm-toast" role="status" aria-live="polite"></div>
 
-  <script src="admin.js?v=3"></script>
+  <script src="admin.js?v=4"></script>
 </body>
 </html>
