@@ -6,7 +6,7 @@
     "city": "",
     "currency": "MXN",
     "availabilityNote": "Pedidos bajo cotización y disponibilidad de temporada",
-    "sheetApiUrl": ""
+    "sheetApiUrl": "https://script.google.com/macros/s/AKfycbzq_RU2xDe9AV-Zlmm5jR1Pp4SJb9eJ2PezrdM_8GNQ8AuPLkgPPamTyyQGSq0BuL97/exec"
   },
   "products": [
     {

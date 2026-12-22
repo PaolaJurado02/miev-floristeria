@@ -484,8 +484,23 @@ async function loadCatalogData() {
       if (liveRes.ok) {
         const liveData = await liveRes.json();
         if (liveData && liveData.ok && Array.isArray(liveData.products) && liveData.products.length > 0) {
+          const fallbackByName = new Map(
+            PRODUCTS.map((item) => [String(item.name || "").trim().toLowerCase(), item])
+          );
+          const fallbackByImg = new Map(
+            PRODUCTS.map((item) => [String(item.image || "").trim().toLowerCase(), item])
+          );
           MIEV_CONFIG = { ...MIEV_CONFIG, ...(liveData.settings || {}) };
-          PRODUCTS = normalizeProducts(liveData.products);
+          PRODUCTS = normalizeProducts(liveData.products).map((lp) => {
+            const match =
+              fallbackByName.get(String(lp.name || "").trim().toLowerCase()) ||
+              fallbackByImg.get(String(lp.image || "").trim().toLowerCase());
+            return {
+              ...lp,
+              wrap: lp.wrap || (match ? match.wrap : ""),
+              flowers: lp.flowers || (match ? match.flowers : "")
+            };
+          });
         }
       }
     } catch {
