@@ -86,6 +86,9 @@ const dom = {
   closeBagBtn: document.getElementById("bag-close-btn"),
   bagCopyBtn: document.getElementById("bag-copy-btn"),
   bagWhatsapp: document.getElementById("bag-whatsapp-link"),
+  bagSentPrompt: document.getElementById("bag-sent-prompt"),
+  bagClearBtn: document.getElementById("bag-clear-btn"),
+  bagKeepBtn: document.getElementById("bag-keep-btn"),
   bagCustomer: document.getElementById("bag-customer"),
   bagDate: document.getElementById("bag-date"),
   modal: document.getElementById("product-modal"),
@@ -595,8 +598,28 @@ dom.bagWhatsapp.addEventListener("click", (e) => {
   if (dom.bagWhatsapp.hidden || !dom.bagWhatsapp.getAttribute("href").startsWith("https://wa.me/")) {
     e.preventDefault();
     showToast("Configura el número de WhatsApp en Admin.");
+    return;
+  }
+  if (dom.bagSentPrompt) {
+    dom.bagSentPrompt.hidden = false;
   }
 });
+if (dom.bagClearBtn) {
+  dom.bagClearBtn.addEventListener("click", () => {
+    bag = [];
+    dom.bagCustomer.value = "";
+    dom.bagDate.value = "";
+    if (dom.bagSentPrompt) dom.bagSentPrompt.hidden = true;
+    updateBagUI();
+    closeBag();
+    showToast("Pedido vaciado. ¡Gracias por elegir Miev!");
+  });
+}
+if (dom.bagKeepBtn) {
+  dom.bagKeepBtn.addEventListener("click", () => {
+    if (dom.bagSentPrompt) dom.bagSentPrompt.hidden = true;
+  });
+}
 dom.bagCopyBtn.addEventListener("click", () => {
   copyText(buildBagSummary(), "Resumen del pedido copiado");
 });
