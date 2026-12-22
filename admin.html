@@ -134,59 +134,102 @@
     <!-- Sección: Publicar y conexión -->
     <section class="adm-panel" id="panel-publish" hidden>
       <div class="publish-grid">
-        <div class="adm-card form-stack">
-          <div class="card-head-row">
-            <div>
-              <h2>Publicar directo en la web</h2>
-              <p class="card-desc">Los cambios se suben a tu repositorio de GitHub y en ~30 a 60 segundos los ven todos tus clientes.</p>
+        <div class="form-stack">
+          <!-- Opción principal: Google Sheets + Drive -->
+          <div class="adm-card form-stack">
+            <div class="card-head-row">
+              <div>
+                <h2>Conectar con Google Sheets</h2>
+                <p class="card-desc">Edita precios, agrega ramos y sube fotos desde aquí. Todo se guarda directo en tu hoja <strong>Menú Miev Floristería</strong> y tu carpeta <strong>Fotos Miev</strong>, sin tocar GitHub.</p>
+              </div>
+              <span class="conn-pill" id="sheet-conn-pill">Sin conectar</span>
             </div>
-            <span class="conn-pill" id="conn-pill">Sin conectar</span>
+
+            <div class="field">
+              <label for="sheet-api-url">URL de tu Web App de Google Apps Script</label>
+              <input type="url" id="sheet-api-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+            </div>
+
+            <div class="field">
+              <label for="sheet-password">Tu clave de administración</label>
+              <input type="password" id="sheet-password" placeholder="La clave que pusiste en Code.gs" autocomplete="off" />
+            </div>
+
+            <p class="security-note">
+              Cuando conectas Google Sheets, cada cambio que guardas aquí se actualiza al instante en la hoja y lo ven todos tus clientes. Tu clave se guarda solo en tu navegador.
+            </p>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-connect-sheet">Conectar Google Sheet</button>
+              <button type="button" class="btn btn-ghost" id="btn-sync-sheet" hidden>Recargar de la hoja</button>
+              <button type="button" class="btn btn-ghost" id="btn-disconnect-sheet" hidden>Desconectar</button>
+            </div>
+
+            <div class="publish-log" id="sheet-log" hidden></div>
+
+            <details class="help-accordion">
+              <summary>¿Cómo activo la conexión con mi hoja en 2 minutos?</summary>
+              <ol>
+                <li>Abre tu hoja <strong>Menú Miev Floristería</strong> en Google Sheets.</li>
+                <li>Ve a <strong>Extensiones → Apps Script</strong>.</li>
+                <li>Pega el archivo <code>google-apps-script/Code.gs</code> del repositorio y cambia <code>ADMIN_PASSWORD</code> por tu propia clave secreta.</li>
+                <li>Pulsa <strong>Implementar → Nueva implementación → Aplicación web</strong> (<em>Ejecutar como: Yo</em> y <em>Acceso: Cualquier usuario</em>).</li>
+                <li>Copia la URL que termina en <code>/exec</code>, pégala arriba junto con tu clave y pulsa <strong>Conectar Google Sheet</strong>.</li>
+              </ol>
+            </details>
           </div>
 
-          <div class="field-row">
-            <div class="field">
-              <label for="gh-owner">Usuario de GitHub</label>
-              <input type="text" id="gh-owner" value="PaolaJurado02" />
+          <!-- Opción alternativa: GitHub Pages directo -->
+          <div class="adm-card form-stack">
+            <div class="card-head-row">
+              <div>
+                <h2>Publicar directo a GitHub (alternativa)</h2>
+                <p class="card-desc">Si prefieres guardar todo solo en el repositorio sin Google Sheets, pega tu token una sola vez aquí.</p>
+              </div>
+              <span class="conn-pill" id="conn-pill">Sin conectar</span>
             </div>
-            <div class="field">
-              <label for="gh-repo">Repositorio</label>
-              <input type="text" id="gh-repo" value="miev-floristeria" />
+
+            <div class="field-row">
+              <div class="field">
+                <label for="gh-owner">Usuario de GitHub</label>
+                <input type="text" id="gh-owner" value="PaolaJurado02" />
+              </div>
+              <div class="field">
+                <label for="gh-repo">Repositorio</label>
+                <input type="text" id="gh-repo" value="miev-floristeria" />
+              </div>
             </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="gh-branch">Rama</label>
+                <input type="text" id="gh-branch" value="main" />
+              </div>
+              <div class="field">
+                <label for="gh-token">Token personal privado de GitHub</label>
+                <input type="password" id="gh-token" placeholder="github_pat_..." autocomplete="off" />
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-test-gh">Conectar y probar</button>
+              <button type="button" class="btn btn-wine" id="btn-publish-gh">Publicar cambios ahora</button>
+              <button type="button" class="btn btn-ghost" id="btn-clear-gh" hidden>Desconectar</button>
+            </div>
+
+            <div class="publish-log" id="publish-log" hidden></div>
+
+            <details class="help-accordion">
+              <summary>¿Cómo creo mi token privado de GitHub en 1 minuto?</summary>
+              <ol>
+                <li>Entra a <strong>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong>.</li>
+                <li>Presiona <strong>Generate new token</strong> y ponle nombre <em>Miev Admin</em>.</li>
+                <li>En <strong>Repository access</strong>, elige <strong>Only select repositories</strong> y selecciona <code>miev-floristeria</code>.</li>
+                <li>En <strong>Repository permissions → Contents</strong>, selecciona <strong>Read and write</strong>.</li>
+                <li>Genera el token, cópialo y pégalo arriba. ¡Listo!</li>
+              </ol>
+            </details>
           </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label for="gh-branch">Rama</label>
-              <input type="text" id="gh-branch" value="main" />
-            </div>
-            <div class="field">
-              <label for="gh-token">Token personal privado de GitHub</label>
-              <input type="password" id="gh-token" placeholder="github_pat_..." autocomplete="off" />
-            </div>
-          </div>
-
-          <p class="security-note">
-            Tu token se guarda <strong>únicamente en este navegador</strong> (no se sube al código público ni lo ven tus clientes).
-          </p>
-
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btn-test-gh">Conectar y probar</button>
-            <button type="button" class="btn btn-wine" id="btn-publish-gh">Publicar cambios ahora</button>
-            <button type="button" class="btn btn-ghost" id="btn-clear-gh" hidden>Desconectar</button>
-          </div>
-
-          <div class="publish-log" id="publish-log" hidden></div>
-
-          <details class="help-accordion">
-            <summary>¿Cómo creo mi token privado de GitHub en 1 minuto?</summary>
-            <ol>
-              <li>Entra a <strong>GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</strong>.</li>
-              <li>Presiona <strong>Generate new token</strong> y ponle nombre <em>Miev Admin</em>.</li>
-              <li>En <strong>Repository access</strong>, elige <strong>Only select repositories</strong> y selecciona <code>miev-floristeria</code>.</li>
-              <li>En <strong>Repository permissions → Contents</strong>, selecciona <strong>Read and write</strong>.</li>
-              <li>Genera el token, cópialo y pégalo arriba. ¡Listo!</li>
-            </ol>
-          </details>
         </div>
 
         <div class="adm-card form-stack">

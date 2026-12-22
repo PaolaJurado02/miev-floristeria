@@ -412,6 +412,33 @@ async function copyText(text, successMsg) {
   }
 }
 
+const LEGACY_FOTO_MAP = {
+  "rosas-gerberas.jpg": "assets/rosas-gerberas.jpg",
+  "tulipanes.jpg": "assets/tulipanes-rosas.jpg",
+  "tulipanes-rosas.jpg": "assets/tulipanes-rosas.jpg",
+  "gerberas-naranja.jpg": "assets/gerberas-naranjas.jpg",
+  "gerberas-naranjas.jpg": "assets/gerberas-naranjas.jpg",
+  "caja-azul.jpg": "assets/caja-gerberas-azules.jpg",
+  "caja-gerberas-azules.jpg": "assets/caja-gerberas-azules.jpg"
+};
+
+function normalizeProductImage(p) {
+  const img = String((p && p.image) || "").trim();
+  const foto = String((p && p.foto) || "").trim();
+  if (img.startsWith("http://") || img.startsWith("https://") || img.startsWith("data:") || img.startsWith("assets/")) {
+    return img;
+  }
+  const key = (img || foto).toLowerCase();
+  return LEGACY_FOTO_MAP[key] || img || foto || "assets/rosas-gerberas.jpg";
+}
+
+function normalizeProducts(list) {
+  return list.map((p) => ({
+    ...p,
+    image: normalizeProductImage(p)
+  }));
+}
+
 async function loadCatalogData() {
   const params = new URLSearchParams(window.location.search);
   const usePreview = params.get("preview") === "local";
@@ -423,7 +450,7 @@ async function loadCatalogData() {
         const draft = JSON.parse(draftRaw);
         if (draft && Array.isArray(draft.products)) {
           MIEV_CONFIG = { ...DEFAULT_CATALOG.settings, ...(draft.settings || {}) };
-          PRODUCTS = draft.products;
+          PRODUCTS = normalizeProducts(draft.products);
           const banner = document.createElement("div");
           banner.className = "preview-banner";
           banner.innerHTML = `<span>Vista previa de cambios sin publicar</span><a href="admin.html">Volver al panel Admin</a>`;
@@ -442,11 +469,28 @@ async function loadCatalogData() {
       const data = await res.json();
       if (data && Array.isArray(data.products)) {
         MIEV_CONFIG = { ...DEFAULT_CATALOG.settings, ...(data.settings || {}) };
-        PRODUCTS = data.products;
+        PRODUCTS = normalizeProducts(data.products);
       }
     }
   } catch {
     // Usar respaldo integrado si no hay servidor HTTP
+  }
+
+  // Si está conectada la hoja de Google Sheets vía Apps Script, cargar datos en vivo
+  const sheetUrl = String(MIEV_CONFIG.sheetApiUrl || "").trim();
+  if (sheetUrl) {
+    try {
+      const liveRes = await fetch(`${sheetUrl}?v=${Date.now()}`, { cache: "no-store" });
+      if (liveRes.ok) {
+        const liveData = await liveRes.json();
+        if (liveData && liveData.ok && Array.isArray(liveData.products) && liveData.products.length > 0) {
+          MIEV_CONFIG = { ...MIEV_CONFIG, ...(liveData.settings || {}) };
+          PRODUCTS = normalizeProducts(liveData.products);
+        }
+      }
+    } catch {
+      // Mantener respaldo de data/catalogo.json si Google Sheets no responde
+    }
   }
 }
 

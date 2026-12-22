@@ -5,7 +5,8 @@
     "instagram": "",
     "city": "",
     "currency": "MXN",
-    "availabilityNote": "Pedidos bajo cotización y disponibilidad de temporada"
+    "availabilityNote": "Pedidos bajo cotización y disponibilidad de temporada",
+    "sheetApiUrl": ""
   },
   "products": [
     {

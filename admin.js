@@ -1,23 +1,31 @@
 /**
  * Miev Floristería — Lógica del Panel Administrativo
  *
- * Permite:
- * - Subir fotos desde celular o PC (compresión automática a JPEG ≤960px en el navegador)
- * - Editar precios, nombres, descripciones, envoltura, flores y disponibilidad (Activo/Agotado)
- * - Agregar y eliminar ramos/arreglos
- * - Configurar WhatsApp, Instagram, ciudad y nota de entrega
- * - Vista previa instantánea del borrador (index.html?preview=local)
- * - Publicar cambios y fotos directo al repositorio GitHub usando un token privado guardado solo en el navegador de la dueña
+ * Soporta dos modos de publicación real:
+ * 1. Google Sheets + Google Drive (vía google-apps-script/Code.gs) — cero GitHub, solo URL y tu clave privada.
+ *    Cada cambio se guarda al instante en "Menú Miev Floristería" y las fotos nuevas se suben a "Fotos Miev".
+ * 2. GitHub Pages directo (alternativa) — token fine-grained guardado únicamente en tu navegador.
  */
 
 const DRAFT_KEY = "miev_admin_draft_v1";
 const GH_CFG_KEY = "miev_admin_gh_cfg_v1";
+const SHEET_CFG_KEY = "miev_admin_sheet_cfg_v1";
 
 const DEFAULT_GH = {
   owner: "PaolaJurado02",
   repo: "miev-floristeria",
   branch: "main",
   token: ""
+};
+
+const LEGACY_FOTO_MAP = {
+  "rosas-gerberas.jpg": "assets/rosas-gerberas.jpg",
+  "tulipanes.jpg": "assets/tulipanes-rosas.jpg",
+  "tulipanes-rosas.jpg": "assets/tulipanes-rosas.jpg",
+  "gerberas-naranja.jpg": "assets/gerberas-naranjas.jpg",
+  "gerberas-naranjas.jpg": "assets/gerberas-naranjas.jpg",
+  "caja-azul.jpg": "assets/caja-gerberas-azules.jpg",
+  "caja-gerberas-azules.jpg": "assets/caja-gerberas-azules.jpg"
 };
 
 let catalog = {
@@ -27,7 +35,8 @@ let catalog = {
     instagram: "",
     city: "",
     currency: "MXN",
-    availabilityNote: "Pedidos bajo cotización y disponibilidad de temporada"
+    availabilityNote: "Pedidos bajo cotización y disponibilidad de temporada",
+    sheetApiUrl: ""
   },
   products: []
 };
@@ -36,6 +45,7 @@ let isDirty = false;
 let editingId = null;
 let pendingPhotoDataUrl = null;
 let pendingPhotoName = "";
+let sheetConnected = false;
 
 const dom = {
   syncBadge: document.getElementById("sync-status-badge"),
@@ -63,7 +73,16 @@ const dom = {
   setInstagram: document.getElementById("set-instagram"),
   setCity: document.getElementById("set-city"),
   setNote: document.getElementById("set-note"),
-  // Publish / GitHub
+  btnSaveSettings: document.getElementById("btn-save-settings"),
+  // Google Sheets
+  sheetConnPill: document.getElementById("sheet-conn-pill"),
+  sheetApiUrl: document.getElementById("sheet-api-url"),
+  sheetPassword: document.getElementById("sheet-password"),
+  btnConnectSheet: document.getElementById("btn-connect-sheet"),
+  btnSyncSheet: document.getElementById("btn-sync-sheet"),
+  btnDisconnectSheet: document.getElementById("btn-disconnect-sheet"),
+  sheetLog: document.getElementById("sheet-log"),
+  // GitHub
   connPill: document.getElementById("conn-pill"),
   ghOwner: document.getElementById("gh-owner"),
   ghRepo: document.getElementById("gh-repo"),
@@ -81,6 +100,7 @@ const dom = {
   editModalTitle: document.getElementById("edit-modal-title"),
   editCloseBtn: document.getElementById("edit-close-btn"),
   editCancelBtn: document.getElementById("edit-cancel-btn"),
+  editSaveBtn: document.getElementById("edit-save-btn"),
   productForm: document.getElementById("product-form"),
   photoDropzone: document.getElementById("photo-dropzone"),
   prodPhotoInput: document.getElementById("prod-photo-input"),
@@ -115,17 +135,39 @@ function slugify(str) {
     .slice(0, 42) || "ramo";
 }
 
+function normalizeImage(p) {
+  const img = String((p && p.image) || "").trim();
+  const foto = String((p && p.foto) || "").trim();
+  if (img.startsWith("http://") || img.startsWith("https://") || img.startsWith("data:") || img.startsWith("assets/")) {
+    return img;
+  }
+  const key = (img || foto).toLowerCase();
+  return LEGACY_FOTO_MAP[key] || img || foto || "assets/rosas-gerberas.jpg";
+}
+
+function normalizeProducts(list) {
+  return (list || []).map((p) => ({
+    ...p,
+    image: normalizeImage(p)
+  }));
+}
+
 function showToast(msg) {
   dom.toast.textContent = msg;
   dom.toast.classList.add("is-visible");
   clearTimeout(showToast._t);
-  showToast._t = setTimeout(() => dom.toast.classList.remove("is-visible"), 2600);
+  showToast._t = setTimeout(() => dom.toast.classList.remove("is-visible"), 2800);
 }
 
 function setDirty(dirty, msg = "Tienes cambios sin publicar en tu borrador.") {
   isDirty = dirty;
-  dom.syncBadge.textContent = dirty ? "Cambios sin publicar" : "Al día";
-  dom.syncBadge.classList.toggle("is-dirty", dirty);
+  if (sheetConnected && !dirty) {
+    dom.syncBadge.textContent = "Conectado a Google Sheets";
+    dom.syncBadge.classList.remove("is-dirty");
+  } else {
+    dom.syncBadge.textContent = dirty ? "Cambios sin publicar" : "Al día";
+    dom.syncBadge.classList.toggle("is-dirty", dirty);
+  }
   dom.dirtyMessage.textContent = msg;
   dom.dirtyBar.hidden = !dirty;
 }
@@ -235,6 +277,9 @@ function hydrateSettingsForm() {
   dom.setInstagram.value = s.instagram || "";
   dom.setCity.value = s.city || "";
   dom.setNote.value = s.availabilityNote || "";
+  if (dom.btnSaveSettings) {
+    dom.btnSaveSettings.textContent = sheetConnected ? "Guardar en Google Sheets" : "Guardar datos en borrador";
+  }
 }
 
 function compressImage(file, maxW = 960, quality = 0.82) {
@@ -290,6 +335,7 @@ function openProductModal(index = null) {
   pendingPhotoDataUrl = null;
   pendingPhotoName = "";
   dom.prodPhotoInput.value = "";
+  dom.editSaveBtn.textContent = sheetConnected ? "Guardar en Google Sheets" : "Guardar en borrador";
 
   if (index === null) {
     editingId = null;
@@ -338,7 +384,99 @@ function closeProductModal() {
   document.body.style.overflow = "";
 }
 
-// GitHub config helpers
+// =========================================================
+// Google Sheets + Google Drive (Apps Script Web App)
+// =========================================================
+function getSheetConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHEET_CFG_KEY) || "null");
+    if (saved) return { url: String(saved.url || "").trim(), password: String(saved.password || "") };
+  } catch {}
+  return { url: "", password: "" };
+}
+
+function saveSheetConfig(url, password) {
+  const cfg = { url: String(url || "").trim(), password: String(password || "") };
+  localStorage.setItem(SHEET_CFG_KEY, JSON.stringify(cfg));
+  return cfg;
+}
+
+function setSheetLog(text, type = "") {
+  dom.sheetLog.hidden = false;
+  dom.sheetLog.textContent = text;
+  dom.sheetLog.className = `publish-log${type ? ` is-${type}` : ""}`;
+}
+
+function updateSheetPill(connected) {
+  sheetConnected = Boolean(connected);
+  dom.sheetConnPill.textContent = connected ? "Conectado" : "Sin conectar";
+  dom.sheetConnPill.classList.toggle("is-connected", connected);
+  dom.btnSyncSheet.hidden = !connected;
+  dom.btnDisconnectSheet.hidden = !connected;
+  if (dom.btnSaveSettings) {
+    dom.btnSaveSettings.textContent = connected ? "Guardar en Google Sheets" : "Guardar datos en borrador";
+  }
+  setDirty(isDirty);
+}
+
+async function sheetPost(payload) {
+  const cfg = getSheetConfig();
+  if (!cfg.url || !cfg.password) {
+    throw new Error("Conecta primero tu Google Sheet con URL y clave.");
+  }
+  const res = await fetch(cfg.url, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ ...payload, password: cfg.password })
+  });
+  const data = await res.json();
+  if (!data || !data.ok) {
+    throw new Error((data && data.error) || "Error al guardar en Google Sheets.");
+  }
+  return data;
+}
+
+async function connectSheet(silent = false) {
+  const url = dom.sheetApiUrl.value.trim();
+  const password = dom.sheetPassword.value;
+  if (!url || !password) {
+    if (!silent) setSheetLog("Pega la URL de Apps Script y tu clave de administración.", "error");
+    return false;
+  }
+  dom.btnConnectSheet.disabled = true;
+  if (!silent) setSheetLog("Verificando conexión con Menú Miev Floristería...");
+  saveSheetConfig(url, password);
+
+  try {
+    const data = await sheetPost({ action: "verify" });
+    catalog = {
+      settings: { ...catalog.settings, ...(data.settings || {}), sheetApiUrl: url },
+      products: normalizeProducts(data.products || [])
+    };
+    localStorage.removeItem(DRAFT_KEY);
+    updateSheetPill(true);
+    setDirty(false);
+    renderProductList();
+    hydrateSettingsForm();
+    if (!silent) {
+      setSheetLog(`¡Conectado! Se cargaron ${catalog.products.length} ramos desde Menú Miev Floristería. Cada cambio que hagas aquí se guarda directo en tu hoja.`, "ok");
+      showToast("Google Sheet conectado");
+    }
+    return true;
+  } catch (err) {
+    updateSheetPill(false);
+    if (!silent) {
+      setSheetLog(`No se pudo conectar: ${err.message}`, "error");
+    }
+    return false;
+  } finally {
+    dom.btnConnectSheet.disabled = false;
+  }
+}
+
+// =========================================================
+// GitHub Pages directo (alternativa)
+// =========================================================
 function getGhConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(GH_CFG_KEY) || "null");
@@ -466,7 +604,7 @@ async function publishToGitHub() {
   const cfg = saveGhConfig();
   if (!cfg.token) {
     switchTab("publish");
-    setPublishLog("Pega primero tu token privado de GitHub para publicar cambios en la web.", "error");
+    setPublishLog("Conecta Google Sheets arriba o pega tu token privado de GitHub aquí.", "error");
     dom.ghToken.focus();
     return;
   }
@@ -521,35 +659,53 @@ async function publishToGitHub() {
 
 async function loadInitialCatalog() {
   const draftRaw = localStorage.getItem(DRAFT_KEY);
-  if (draftRaw) {
-    try {
-      const draft = JSON.parse(draftRaw);
-      if (draft && Array.isArray(draft.products)) {
-        catalog = draft;
-        setDirty(true, "Borrador recuperado en este navegador. Recuerda publicar tus cambios.");
-        renderProductList();
-        hydrateSettingsForm();
-        return;
-      }
-    } catch {}
-  }
+  const savedSheet = getSheetConfig();
 
   try {
     const res = await fetch(`data/catalogo.json?v=${Date.now()}`, { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       if (data && Array.isArray(data.products)) {
-        catalog = data;
+        catalog = {
+          settings: { ...catalog.settings, ...(data.settings || {}) },
+          products: normalizeProducts(data.products)
+        };
       }
     }
   } catch {
     showToast("No se pudo leer data/catalogo.json");
   }
+
+  // Prefill URL de Google Apps Script desde catalogo.json o localStorage
+  const prefillUrl = savedSheet.url || catalog.settings.sheetApiUrl || "";
+  dom.sheetApiUrl.value = prefillUrl;
+  dom.sheetPassword.value = savedSheet.password || "";
+
+  if (savedSheet.url && savedSheet.password) {
+    const ok = await connectSheet(true);
+    if (ok) return;
+  }
+
+  if (draftRaw) {
+    try {
+      const draft = JSON.parse(draftRaw);
+      if (draft && Array.isArray(draft.products)) {
+        catalog = {
+          settings: { ...catalog.settings, ...(draft.settings || {}) },
+          products: normalizeProducts(draft.products)
+        };
+        setDirty(true, "Borrador recuperado en este navegador. Recuerda publicar tus cambios.");
+      }
+    } catch {}
+  }
+
   renderProductList();
   hydrateSettingsForm();
 }
 
+// =========================================================
 // Eventos
+// =========================================================
 dom.tabs.forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
@@ -585,7 +741,7 @@ dom.photoDropzone.addEventListener("drop", (e) => {
   if (file) handleSelectedPhoto(file);
 });
 
-dom.productForm.addEventListener("submit", (e) => {
+dom.productForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = dom.prodName.value.trim();
   const category = dom.prodCategory.value.trim() || "Ramos";
@@ -596,11 +752,48 @@ dom.productForm.addEventListener("submit", (e) => {
   const wrap = dom.prodWrap.value.trim();
   const flowers = dom.prodFlowers.value.trim();
 
-  if (editingId === null) {
-    if (!pendingPhotoDataUrl) {
-      showToast("Sube una foto para agregar el nuevo ramo.");
-      return;
+  if (editingId === null && !pendingPhotoDataUrl && !sheetConnected) {
+    showToast("Sube una foto para agregar el nuevo ramo.");
+    return;
+  }
+
+  // Modo directo a Google Sheets + Drive
+  if (sheetConnected) {
+    const existing = editingId ? catalog.products.find((p) => p.id === editingId) : null;
+    dom.editSaveBtn.disabled = true;
+    dom.editSaveBtn.textContent = pendingPhotoDataUrl ? "Subiendo foto a Drive..." : "Guardando...";
+    try {
+      const data = await sheetPost({
+        action: "save_product",
+        product: {
+          id: editingId || "",
+          name,
+          category,
+          price: Number.isFinite(price) && price > 0 ? price : "",
+          available,
+          description,
+          wrap: wrap || "Presentación clásica Miev con sello y tarjeta",
+          flowers: flowers || "Flores frescas de temporada",
+          foto: existing ? (existing.foto || "") : "",
+          fotoUrl: existing && String(existing.image || "").startsWith("http") ? existing.image : ""
+        },
+        photoDataUrl: pendingPhotoDataUrl || ""
+      });
+      catalog.products = normalizeProducts(data.products || []);
+      renderProductList();
+      closeProductModal();
+      showToast(editingId ? `Guardado en Google Sheets: ${name}` : `Ramo agregado a Google Sheets: ${name}`);
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    } finally {
+      dom.editSaveBtn.disabled = false;
+      dom.editSaveBtn.textContent = "Guardar en Google Sheets";
     }
+    return;
+  }
+
+  // Modo borrador local / GitHub
+  if (editingId === null) {
     let id = slugify(name);
     if (catalog.products.some((p) => p.id === id)) {
       id = `${id}-${Date.now().toString(36).slice(-4)}`;
@@ -641,46 +834,100 @@ dom.productForm.addEventListener("submit", (e) => {
   closeProductModal();
 });
 
-dom.productList.addEventListener("change", (e) => {
+dom.productList.addEventListener("change", async (e) => {
   const input = e.target.closest("[data-price-index]");
   if (!input) return;
   const idx = Number(input.dataset.priceIndex);
   const raw = input.value.trim();
   const num = raw === "" ? null : Number(raw);
-  catalog.products[idx].price = Number.isFinite(num) && num > 0 ? num : null;
+  const cleanPrice = Number.isFinite(num) && num > 0 ? num : null;
+  const target = catalog.products[idx];
+
+  if (sheetConnected && target) {
+    input.disabled = true;
+    try {
+      const data = await sheetPost({
+        action: "update_price",
+        id: target.id,
+        price: cleanPrice === null ? "" : cleanPrice
+      });
+      catalog.products = normalizeProducts(data.products || []);
+      renderProductList();
+      showToast(`Precio actualizado en Google Sheets: ${target.name}`);
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+      input.disabled = false;
+    }
+    return;
+  }
+
+  target.price = cleanPrice;
   saveDraft();
   renderProductList();
   showToast("Precio actualizado en borrador");
 });
 
-dom.productList.addEventListener("click", (e) => {
+dom.productList.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action]");
   if (!btn) return;
   const idx = Number(btn.dataset.index);
   const action = btn.dataset.action;
+  const p = catalog.products[idx];
+  if (!p) return;
 
   if (action === "edit") {
     openProductModal(idx);
   } else if (action === "toggle") {
-    const p = catalog.products[idx];
-    p.available = p.available === false ? true : false;
+    const nextAvail = p.available === false;
+    if (sheetConnected) {
+      btn.disabled = true;
+      try {
+        const data = await sheetPost({
+          action: "toggle_available",
+          id: p.id,
+          available: nextAvail
+        });
+        catalog.products = normalizeProducts(data.products || []);
+        renderProductList();
+        showToast(nextAvail ? "Disponible en Google Sheets" : "Marcado como agotado en Google Sheets");
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+        btn.disabled = false;
+      }
+      return;
+    }
+    p.available = nextAvail;
     saveDraft();
     renderProductList();
     showToast(p.available ? "Marcado como disponible" : "Marcado como agotado");
   } else if (action === "delete") {
-    const p = catalog.products[idx];
-    if (confirm(`¿Eliminar "${p.name}" del catálogo?`)) {
-      catalog.products.splice(idx, 1);
-      saveDraft();
-      renderProductList();
-      showToast("Ramo eliminado del borrador");
+    if (!confirm(`¿Eliminar "${p.name}" del catálogo?`)) return;
+    if (sheetConnected) {
+      btn.disabled = true;
+      try {
+        const data = await sheetPost({
+          action: "delete_product",
+          id: p.id
+        });
+        catalog.products = normalizeProducts(data.products || []);
+        renderProductList();
+        showToast("Ramo eliminado de Google Sheets");
+      } catch (err) {
+        showToast(`Error: ${err.message}`);
+        btn.disabled = false;
+      }
+      return;
     }
+    catalog.products.splice(idx, 1);
+    saveDraft();
+    renderProductList();
+    showToast("Ramo eliminado del borrador");
   }
 });
 
-dom.settingsForm.addEventListener("submit", (e) => {
+dom.settingsForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  catalog.settings = {
+  const nextSettings = {
     brandName: dom.setBrand.value.trim() || "Miev Floristería",
     currency: dom.setCurrency.value || "MXN",
     whatsapp: dom.setWhatsapp.value.trim(),
@@ -688,11 +935,40 @@ dom.settingsForm.addEventListener("submit", (e) => {
     city: dom.setCity.value.trim(),
     availabilityNote: dom.setNote.value.trim() || "Pedidos bajo cotización y disponibilidad de temporada"
   };
+
+  if (sheetConnected) {
+    dom.btnSaveSettings.disabled = true;
+    try {
+      const data = await sheetPost({ action: "save_settings", settings: nextSettings });
+      catalog.settings = { ...catalog.settings, ...(data.settings || nextSettings) };
+      renderProductList();
+      showToast("Datos guardados en Google Sheets");
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    } finally {
+      dom.btnSaveSettings.disabled = false;
+    }
+    return;
+  }
+
+  catalog.settings = { ...catalog.settings, ...nextSettings };
   saveDraft();
   renderProductList();
   showToast("Datos guardados en borrador");
 });
 
+// Google Sheets buttons
+dom.btnConnectSheet.addEventListener("click", () => connectSheet(false));
+dom.btnSyncSheet.addEventListener("click", () => connectSheet(false));
+dom.btnDisconnectSheet.addEventListener("click", () => {
+  localStorage.removeItem(SHEET_CFG_KEY);
+  dom.sheetPassword.value = "";
+  updateSheetPill(false);
+  setSheetLog("Google Sheet desconectado en este navegador.");
+  showToast("Google Sheet desconectado");
+});
+
+// GitHub buttons
 dom.btnTestGh.addEventListener("click", testGitHubConnection);
 dom.btnPublishGh.addEventListener("click", publishToGitHub);
 dom.btnDirtyPublish.addEventListener("click", publishToGitHub);
@@ -723,7 +999,10 @@ dom.inputImportJson.addEventListener("change", async (e) => {
     const text = await file.text();
     const data = JSON.parse(text);
     if (!data || !Array.isArray(data.products)) throw new Error("Formato inválido");
-    catalog = data;
+    catalog = {
+      settings: { ...catalog.settings, ...(data.settings || {}) },
+      products: normalizeProducts(data.products)
+    };
     saveDraft();
     renderProductList();
     hydrateSettingsForm();

@@ -8,7 +8,12 @@ Sitio web y panel administrativo de **Miev Floristería**, publicado con GitHub 
 - `data/catalogo.json`: fuente única de productos y configuración del negocio.
 - `assets/`: fotos optimizadas de los arreglos.
 
-## Cómo publicar cambios desde el panel administrativo
-1. Abre `admin.html` en tu navegador (o usa el enlace **Administrar** en el pie de página).
-2. En la pestaña **Publicar y conexión**, pega un token personal *fine-grained* de GitHub con permiso `Contents: Read and write` **solo** sobre este repositorio. El token se guarda únicamente en tu navegador (`localStorage`), nunca en el código público.
-3. Edita precios, sube fotos o agrega nuevos ramos y presiona **Publicar cambios**. En ~30 a 60 segundos los verán todos los clientes en la tienda pública.
+## Cómo editar precios, fotos y ramos desde `admin.html`
+1. **Opción recomendada (Google Sheets + Google Drive, sin tocar GitHub):**
+   - Abre tu hoja **Menú Miev Floristería** → **Extensiones → Apps Script**.
+   - Pega el contenido de `google-apps-script/Code.gs`, cambia `ADMIN_PASSWORD` por tu clave privada e impleméntalo como **Aplicación web** (*Ejecutar como: Yo*, *Acceso: Cualquier usuario*).
+   - Pega la URL `/exec` y tu clave en `admin.html` → pestaña **Publicar y conexión**.
+   - Cada cambio se guarda directo en tu hoja y las fotos nuevas se suben a tu carpeta **Fotos Miev**.
+2. **Opción alternativa (GitHub Pages directo):**
+   - En `admin.html` → **Publicar y conexión**, pega un token personal *fine-grained* de GitHub con permiso `Contents: Read and write` solo sobre este repositorio (se guarda únicamente en tu navegador).
+   - Presiona **Publicar cambios** para actualizar `data/catalogo.json` y `assets/`.
